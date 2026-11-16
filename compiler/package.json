@@ -1,0 +1,11 @@
+{
+  "name": "@coin-op/compiler",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "echo \"no tests yet\""
+  }
+}

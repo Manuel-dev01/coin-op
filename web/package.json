@@ -1,0 +1,11 @@
+{
+  "name": "@coin-op/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "echo \"web not started (D7): Vite + React static build per docs/SPEC.md §8\"",
+    "typecheck": "echo skip",
+    "test": "echo \"no tests yet\""
+  }
+}

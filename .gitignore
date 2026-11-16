@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.key
+keystore/
+
+# node
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+coverage/
+
+# foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+contracts/broadcast/**/dry-run/
+
+# circuits build output
+circuits/**/build/
+*.vcd
+
+# local data / caches
+.cache/
+sim/vectors/*.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/

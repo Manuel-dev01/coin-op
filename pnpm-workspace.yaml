@@ -1,0 +1,7 @@
+packages:
+  - compiler
+  - sim
+  - watchtower
+  - web
+allowBuilds:
+  esbuild: true
