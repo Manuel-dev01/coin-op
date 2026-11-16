@@ -1,0 +1,12 @@
+{
+  "cpu": "0xb04eb79d1a5eecaabaaff7b77d7c27578ee693ff",
+  "id": "2",
+  "info": {
+    "nIn": 2,
+    "nOut": 1,
+    "nState": 0,
+    "gateCount": 3
+  },
+  "netlist": "0x000000020000020000000300000400000005000004",
+  "block": "76075984"
+}

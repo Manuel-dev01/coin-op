@@ -1,0 +1,65 @@
+{
+  "rpc": "http://127.0.0.1:8546",
+  "chainId": 196,
+  "block": "76076125",
+  "processor": "0xB04EB79D1A5EECaabAAfF7B77d7c27578EE693FF",
+  "seed": 1,
+  "n": 10000,
+  "at": "2026-11-16T16:11:31.205Z",
+  "results": [
+    {
+      "id": "14",
+      "info": {
+        "nIn": 2,
+        "nOut": 1,
+        "nState": 2,
+        "gateCount": 19
+      },
+      "stepVectors": 10016,
+      "stepMatches": 10016,
+      "evalVectors": 0,
+      "evalMatches": 0,
+      "trajectoryTicks": 10000,
+      "trajectoryMatches": 10000,
+      "mismatches": 0,
+      "firstMismatches": [],
+      "seconds": 17.472
+    },
+    {
+      "id": "12",
+      "info": {
+        "nIn": 9,
+        "nOut": 3,
+        "nState": 0,
+        "gateCount": 47
+      },
+      "stepVectors": 10512,
+      "stepMatches": 10512,
+      "evalVectors": 10512,
+      "evalMatches": 10512,
+      "trajectoryTicks": 0,
+      "trajectoryMatches": 0,
+      "mismatches": 0,
+      "firstMismatches": [],
+      "seconds": 29.869
+    },
+    {
+      "id": "16",
+      "info": {
+        "nIn": 18,
+        "nOut": 9,
+        "nState": 0,
+        "gateCount": 590
+      },
+      "stepVectors": 10000,
+      "stepMatches": 10000,
+      "evalVectors": 10000,
+      "evalMatches": 10000,
+      "trajectoryTicks": 0,
+      "trajectoryMatches": 0,
+      "mismatches": 0,
+      "firstMismatches": [],
+      "seconds": 45.462
+    }
+  ]
+}

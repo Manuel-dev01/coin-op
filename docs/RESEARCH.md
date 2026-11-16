@@ -49,8 +49,40 @@ Anything marked **TBC** has not been verified yet and is assigned to a spike in 
   | #14, 127 bytes (18 cells, has LATCH) | `eval` | revert "has latch: use step" | — |
   | #14 | `step(14, 0x00, 0x01)` | `(0x01, 0x00)` | **91,804** |
 
-  The order of the two values `step` returns (new state vs outputs) is TBC in S1.
-- **Netlist format** (Cerebr and Hardline READMEs):
+  `step` returns **(newState, outputs)**, confirmed in S1. See docs/NETLIST.md.
+
+### 3a. Resolved in S1 (2026-11-16, block ≈76,076,125)
+- **Remaining processor selectors** (each hashes to the selector, and the read functions were called on mainnet):
+
+  | Selector | Function | Value on Cerebr's processor |
+  |---|---|---|
+  | `0x084d60f1` | `circuitInfo(uint256)` | `(nIn, nOut, nState, gateCount)`; gateCount is flattened |
+  | `0x7bd3ac1d` | `tapeout(bytes,uint32,uint32)` payable | — |
+  | `0xadfb2b69` | `TAPEOUT_FEE()` | 1.3e15 wei = **0.0013 OKB** |
+  | `0x2d2c5565` | `TREASURY()` | `0xEBeceDeA36e598b64E17f8d519EB77441C539F76` |
+  | `0x36e07b61` | `transistorsContract()` | `0x84b5a5c6fE305319458113b87c09a2A241427D2D` |
+  | `0x8f15b414` | `initialize(string,string,address,address)` | — |
+  | `0xd113b95c` | `sweepFees()` | — |
+
+- **Factory** `0x1f09…0761`:
+  - An ERC-1967 proxy whose implementation is `0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a`. The owner is
+    `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` and `isSealed() = false`, so it is still upgradeable.
+  - `createCPU(string,string,string,uint256,uint256)` (`0x47f9b5fd`) is present.
+  - Fees and limits: `deployFee` = 1e7 wei, `protocolFee` = 1e6 wei, `MAX_MINT_PRICE` = 1e12 wei (0.000001 OKB per
+    transistor), `MAX_DEPLOY_FEE` = 1e10, `MAX_PROTOCOL_FEE` = 1e9.
+  - `cpuCount` = 425. `circuitBeacon` = `0xf70d…991C`, `transistorBeacon` = `0x1059Ad62cAbB6a6925bb65aA617300556c60A51B`,
+    `protocolWallet` = `0x571d447f4f24688eC35Ccf07f1D6993655F6aF15`, `bem` = `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952`.
+- **Opener** `0x536a…0106`:
+  - Not a proxy. It has `open(address,uint256)` payable, `accountOf(address,uint256)`, `isOpened(address,uint256)`
+    and `FEE()`.
+  - **`FEE()` = 8e16 wei = 0.08 OKB per container opened.** That is above our 0.05 OKB ask-first threshold. Budget
+    0.08 OKB per cabinet container plus the lobby container.
+- **Public RPC eth_call gas cap: 50,000,000.** Requests above it are silently clamped. Reproduce with
+  `scripts/measure-rpc-cap.sh`.
+- **Source of candidate ABIs:** the tapeout.net frontend ABI fragments and netlist module, extracted in Cerebr's repo
+  (`sdk/reference/`, MIT). We treat them as hypotheses until confirmed on-chain.
+- **Netlist format.** Superseded by docs/NETLIST.md: LATCH is 4 bytes, there is no header, and the u24 fields
+  are big-endian. Original notes (Cerebr and Hardline READMEs):
   - Cells are 7 bytes: `opcode | u24 | u24`.
   - NAND opcode: presumably `00` (TBC in S1).
   - `LATCH` = `01 · d:u24`.
