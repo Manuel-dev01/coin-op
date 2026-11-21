@@ -153,3 +153,17 @@ Anything marked **TBC** has not been verified yet and is assigned to a spike in 
 5. TapeSend on X Layer: DeWebHub address; endpoints for EOAs versus containers?
 6. Official ABI or SDK docs for `createCPU` / `mint` / `tapeout`?
 7. Is Dec 7 final?
+
+## 8. Getting BEM on X Layer (verified 2026-11-21, read-only)
+- **The token:** BEM on X Layer, `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952`, is a native LayerZero v2 OFT, not a proxy.
+  - Owner `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` (the same owner as the TapeOut factory).
+  - Its peer on BSC is the OFTAdapter `0xa84b8d3893de6e9922f2b29be1e1b115845f5e72`, which wraps the canonical BSC BEM
+    `0x5ce033B2bFCa3Af30b3e8C8457DeaF776A8b695a`.
+  - The adapter holds exactly the X Layer supply, so X Layer BEM is fully backed by BEM locked on BSC.
+- **Liquidity:** Uniswap v3 BEM/WOKB 1% pool `0x2CcF8aa17F5DF9Fb5D51C9de12135a913fF29f7A`.
+  - `factory.getPool` returns it from UniswapV3Factory `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804`.
+  - Reserves: about 2,700 BEM and 233 WOKB.
+  - QuoterV2 `0xd1b797d92d87b688193a2b976efc8d577d204343`: 0.16 BEM costs 0.02036 OKB.
+- **Route the team uses:** swap OKB → BEM in the X Layer / OKX Wallet app, then send to the deployer. Always check the
+  contract address, because look-alike "BEM" tokens exist.
+- **Risk to disclose:** the OFT owner can reconfigure the bridge peers (README risk section).
