@@ -68,7 +68,7 @@ Anything marked **TBC** has not been verified yet and is assigned to a spike in 
   - An ERC-1967 proxy whose implementation is `0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a`. The owner is
     `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` and `isSealed() = false`, so it is still upgradeable.
   - `createCPU(string,string,string,uint256,uint256)` (`0x47f9b5fd`) is present.
-  - Fees and limits: `deployFee` = 1e7 wei, `protocolFee` = 1e6 wei, `MAX_MINT_PRICE` = 1e12 wei (0.000001 OKB per
+  - Fees and limits, **all in BEM base units** (BEM `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952`, 8 decimals, pulled with `transferFrom`; corrected 2026-11-21 by the S2 fork run): `deployFee` = 1e7 (0.1 BEM), `protocolFee` = 1e6 (0.01 BEM per mint call), `MAX_MINT_PRICE` = 1e12 (10,000 BEM per
     transistor), `MAX_DEPLOY_FEE` = 1e10, `MAX_PROTOCOL_FEE` = 1e9.
   - `cpuCount` = 425. `circuitBeacon` = `0xf70d…991C`, `transistorBeacon` = `0x1059Ad62cAbB6a6925bb65aA617300556c60A51B`,
     `protocolWallet` = `0x571d447f4f24688eC35Ccf07f1D6993655F6aF15`, `bem` = `0x60e62Efa9405d6873C5deaBD4E6CC91c25363952`.
