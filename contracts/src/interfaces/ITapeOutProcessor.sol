@@ -21,6 +21,7 @@ interface ITapeOutProcessor {
     function circuitInfo(uint256 id) external view returns (uint32 nIn, uint32 nOut, uint32 nState, uint32 gateCount);
 
     function nextId() external view returns (uint256);
+    function ownerOf(uint256 id) external view returns (address);
     function transistors() external view returns (address);
     function factory() external view returns (address);
 
