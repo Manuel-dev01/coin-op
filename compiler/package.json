@@ -5,7 +5,20 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p .",
-    "typecheck": "tsc -p . --noEmit",
-    "test": "echo \"no tests yet\""
+    "typecheck": "tsc -p .",
+    "test": "vitest run",
+    "coinop": "tsx src/cli.ts",
+    "parity:full": "tsx scripts/parity.ts --streams 1000 --ticks 50",
+    "export:fixtures": "tsx scripts/export-fixtures.ts"
+  },
+  "dependencies": {
+    "@yowasp/yosys": "0.55.944"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15",
+    "vitest": "^2.1.9"
+  },
+  "bin": {
+    "coinop": "src/cli.ts"
   }
 }

@@ -98,9 +98,9 @@ Anything marked **TBC** has not been verified yet and is assigned to a spike in 
 | Circuit market | `0xd89f358c48a7B632c9845af2a02A32eB90DD75DB` |
 | DeWEB SiteRegistry (proxy) | `0xd6EFb7adCc9c83dC4924Ad56f6a8E4e969b9ADB6` |
 | DeWEB DomainBinding (proxy) | `0x68809Fd2fb343aA57D0aeB7f33Defe477c9666f9` |
-| TapeSend DeWebHub | UUPS proxy, same address on every chain. **Address TBC** (TapeKit `send/contracts`) |
+| TapeSend DeWebHub | `0xe61A9C7213a6Aa616C246a2B569e555B417b25ee` (UUPS proxy; implementation `0xf6b86f44bD039bACc8D3670971D556202d579261`; see docs/S4.md) |
 | Drops contract (TapeOut's published bytecode, deployed ownerless by Cerebr) | `0xf037a5543f19619a2291009ae1542b71d50ff9b9` |
-| USDT0 on X Layer | **TBC** (look up on the OKX explorer) |
+| USDT0 on X Layer | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` (USD₮0, 6 decimals, proxy; read on-chain 2026-11-22) |
 
 - **Factory call shape** (from Cerebr): `createCPU(name, symbol, story, supply, unitPrice)`, e.g. 1,000,000 transistors at 0.00001 OKB. Exact types TBC. arcade-chips used 0.00000001 OKB per unit.
 - **DeWEB names:** `<#ID>.2.<processor>.tape` (area code 2 = X Layer). The TapeKit Service Worker gateway serves `https://<id>-<proc>.tapekit.org/` for BSC; the **X Layer hostname format is TBC**. Sites need a paid activation (status `unpaid` otherwise).
