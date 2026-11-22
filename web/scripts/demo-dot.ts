@@ -1,0 +1,131 @@
+/**
+ * DEMO cabinet "DOT DROP" (MOCK/DEMO: not a launch cabinet, never taped out). A tiny CAB-1 v0 circuit built
+ * with sim/src/builder.ts so the web player runs a genuine NAND+LATCH netlist through the real simulator
+ * until the BIT RAIN / CARRY netlists land.
+ *
+ * Game: a target bit falls down a column (one row every 2 ticks). Move your dot along the bottom row with
+ * LEFT/RIGHT and press A while you are in the target's column to zap it (+1). If it reaches the bottom row
+ * unzapped you lose a life. 3 lives. A 16-bit LFSR (seeded from SEED on RESET) picks the next column.
+ *
+ * State (37 LATCH): lfsr[16] px[3] tx[3] ty[3] div[1] score[8] lives[2] over[1]
+ * Outputs are computed from the NEXT state, so the frame after tick t already shows tick t's inputs.
+ * SFX: 1 = zap hit, 2 = life lost, 3 = game over, 4 = zap on an empty column.
+ */
+import { Builder, ONE, ZERO, type Sig } from "../../sim/src/index.js";
+
+export function buildDemoDot() {
+  const b = new Builder(21);
+  const L = b.input(0), R = b.input(1), A = b.input(2), RST = b.input(4);
+  const seed = Array.from({ length: 16 }, (_, i) => b.input(5 + i));
+  const lat = (n: number) => Array.from({ length: n }, () => b.latch());
+  const lf = lat(16), px = lat(3), tx = lat(3), ty = lat(3), div = lat(1)[0]!, sc = lat(8), lv = lat(2), ov = lat(1)[0]!;
+  const q = (ls: { q: Sig }[]) => ls.map((l) => l.q);
+
+  const and = (...s: Sig[]) => s.reduce((a, x) => b.and(a, x));
+  const or = (...s: Sig[]) => s.reduce((a, x) => b.or(a, x));
+  const xnor = (a: Sig, c: Sig) => b.not(b.xor(a, c));
+  const eq = (x: Sig[], y: Sig[]) => and(...x.map((v, i) => xnor(v, y[i]!)));
+  /** x + en (ripple) */
+  const inc = (x: Sig[], en: Sig) => {
+    let c = en;
+    return x.map((v) => {
+      const s = b.xor(v, c);
+      c = b.and(v, c);
+      return s;
+    });
+  };
+  /** x - en (ripple borrow) */
+  const dec = (x: Sig[], en: Sig) => {
+    let c = en;
+    return x.map((v) => {
+      const s = b.xor(v, c);
+      c = b.and(b.not(v), c);
+      return s;
+    });
+  };
+  const muxv = (s: Sig, a: Sig[], c: Sig[]) => a.map((v, i) => b.mux(s, v, c[i]!));
+  const decode3 = (x: Sig[]) => {
+    const n = x.map((v) => b.not(v));
+    return Array.from({ length: 8 }, (_, k) => and(...x.map((v, i) => ((k >> i) & 1 ? v : n[i]!))));
+  };
+
+  const running = b.not(ov.q);
+  const P = q(px), T = q(tx), Y = q(ty), S = q(sc), V = q(lv), F = q(lf);
+
+  // LFSR x^16 + x^14 + x^13 + x^11 + 1 (same taps as sim spikes lfsr16), free-running.
+  const fb = b.xor(b.xor(F[0]!, F[2]!), b.xor(F[3]!, F[5]!));
+  const lfNext = F.map((_, i) => (i === 15 ? fb : F[i + 1]!));
+
+  // player
+  const atLeft = b.not(or(...P));
+  const atRight = and(...P);
+  const goL = and(L, b.not(R), b.not(atLeft), running);
+  const goR = and(R, b.not(L), b.not(atRight), running);
+  const pxNext = muxv(goL, dec(P, ONE), muxv(goR, inc(P, ONE), P));
+
+  // target fall + zap
+  const sameCol = eq(P, T);
+  const hit = and(A, running, sameCol);
+  const divNext = b.xor(div.q, running);
+  const fall = b.and(div.q, running);
+  const bottom = and(...Y);
+  const landed = and(fall, bottom, b.not(hit));
+  const respawn = b.or(hit, landed);
+  const txNext = muxv(respawn, [F[0]!, F[5]!, F[10]!], T);
+  const tyNext = muxv(respawn, [ZERO, ZERO, ZERO], inc(Y, fall));
+  const scNext = inc(S, hit);
+  const lvNext = dec(V, landed);
+  const lastLife = and(landed, b.not(V[1]!), V[0]!);
+  const ovNext = b.or(ov.q, lastLife);
+  const emptyZap = and(A, running, b.not(sameCol), b.not(landed));
+
+  // reset muxing: next = RST ? init : gameplay
+  const set = (ls: { setD: (d: Sig) => void }[], init: Sig[], next: Sig[]) => {
+    const out = ls.map((l, i) => b.mux(RST, init[i]!, next[i]!));
+    ls.forEach((l, i) => l.setD(out[i]!));
+    return out;
+  };
+  set(lf, seed.map((s, i) => (i === 0 ? ONE : s)), lfNext);
+  const pxN = set(px, [ONE, ONE, ZERO], pxNext);
+  const txN = set(tx, [seed[0]!, seed[1]!, seed[2]!], txNext);
+  const tyN = set(ty, [ZERO, ZERO, ZERO], tyNext);
+  set([div], [ZERO], [divNext]);
+  const scN = set(sc, Array(8).fill(ZERO), scNext);
+  const lvN = set(lv, [ONE, ONE], lvNext);
+  const [ovN] = set([ov], [ZERO], [ovNext]);
+
+  // outputs from next state
+  const pxOH = decode3(pxN), txOH = decode3(txN), tyOH = decode3(tyN);
+  const frame: Sig[] = [];
+  for (let r = 0; r < 8; r++)
+    for (let c = 0; c < 8; c++) {
+      const target = b.and(tyOH[r]!, txOH[c]!);
+      frame.push(r === 7 ? b.or(pxOH[c]!, target) : target);
+    }
+  const nr = b.not(RST);
+  const sfx0 = b.and(nr, b.or(hit, lastLife));
+  const sfx1 = b.and(nr, landed);
+  const sfx2 = b.and(nr, emptyZap);
+  b.outputs([...frame, ...scN, ...Array(8).fill(ZERO), ...lvN, ovN!, sfx0, sfx1, sfx2]);
+  return b.build();
+}
+
+export const DEMO_META = {
+  id: "demo-dot",
+  demo: true,
+  name: { en: "DOT DROP (DEMO)", zh: "落点（演示）" },
+  blurb: {
+    en: "MOCK/DEMO cabinet generated by web/scripts/demo-dot.ts to exercise the pipeline. Not a launch cabinet and not on chain.",
+    zh: "MOCK/演示机台，由 web/scripts/demo-dot.ts 生成，用于测试完整流程。不是正式机台，也未上链。",
+  },
+  tickHz: 6,
+  maxTicks: 270,
+  palette: { on: "#39ff88", off: "#0d1f16", glow: "#39ff88" },
+  controls: {
+    left: { en: "Move left", zh: "左移" },
+    right: { en: "Move right", zh: "右移" },
+    a: { en: "Zap", zh: "击中" },
+  },
+  onchain: null,
+  source: "web/scripts/demo-dot.ts (sim/src/builder.ts)",
+};

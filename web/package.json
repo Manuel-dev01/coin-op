@@ -4,8 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "echo \"web not started (D7): Vite + React static build per docs/SPEC.md §8\"",
-    "typecheck": "echo skip",
-    "test": "echo \"no tests yet\""
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "vitest run",
+    "gen:demo": "tsx scripts/gen-demo-cabinet.ts"
+  },
+  "dependencies": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "viem": "2.57.20"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@vitejs/plugin-react": "4.3.4",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "5.4.21",
+    "vitest": "2.1.9"
   }
 }

@@ -1,0 +1,68 @@
+/**
+ * Real mainnet deployments (X Layer, chain 196). Source of truth: docs/STATUS.md "Deployed".
+ * Every entry here must be checkable on chain; never add placeholder addresses.
+ */
+export type Hex = `0x${string}`;
+
+export const CHAIN = {
+  id: 196,
+  name: "X Layer",
+  rpc: "https://rpc.xlayer.tech",
+  explorer: "https://www.okx.com/web3/explorer/xlayer",
+} as const;
+
+export const explorerTx = (hash: Hex) => `${CHAIN.explorer}/tx/${hash}`;
+export const explorerAddress = (addr: Hex) => `${CHAIN.explorer}/address/${addr}`;
+
+export type ContractEntry = { key: string; label: { en: string; zh: string }; address: Hex; tx?: Hex; block?: number; note?: string };
+export type CircuitEntry = {
+  id: number;
+  name: string;
+  cells: { nand: number; latch: number };
+  tx: Hex;
+  block: number;
+  gas: number;
+};
+export type TxEntry = { label: { en: string; zh: string }; tx: Hex; block: number; gas: number };
+
+export const PROCESSOR: Hex = "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E";
+export const TRANSISTORS: Hex = "0xD1b8565b5A326A15B122976978502EB57a568EF9";
+
+export const CONTRACTS: ContractEntry[] = [
+  {
+    key: "processor",
+    label: { en: "COIN-OP processor (circuits, ERC-721)", zh: "COIN-OP 处理器（电路，ERC-721）" },
+    address: PROCESSOR,
+    tx: "0x0ea87abe7406f88325a0f2a9895b00fd17e08924ef6328585d332ba54264acaa",
+    block: 76586176,
+    note: "factory cpuAt(441)",
+  },
+  {
+    key: "transistors",
+    label: { en: "COIN-OP transistors (ERC-1155; NAND = 0, LATCH = 1)", zh: "COIN-OP 晶体管（ERC-1155；NAND = 0，LATCH = 1）" },
+    address: TRANSISTORS,
+    tx: "0x0ea87abe7406f88325a0f2a9895b00fd17e08924ef6328585d332ba54264acaa",
+    block: 76586176,
+  },
+  {
+    key: "factory",
+    label: { en: "TapeOut factory", zh: "TapeOut 工厂合约" },
+    address: "0x1f09DAeFA827f02CBb40967cc91b259763760761",
+  },
+];
+
+export const CIRCUITS: CircuitEntry[] = [
+  { id: 1, name: "counter4", cells: { nand: 30, latch: 4 }, tx: "0x971905c0097dd003ea9b1fe10659a94a954161dbb6a8c607b861a1da1b10f87d", block: 76590429, gas: 345265 },
+  { id: 2, name: "lfsr16", cells: { nand: 108, latch: 16 }, tx: "0xf81d12107180d6e7dae9a68abb8c9bbb3fa939d9dfac54c7fea8bb723018eeaf", block: 76590433, gas: 552980 },
+];
+
+export const SETUP_TXS: TxEntry[] = [
+  { label: { en: "createCPU (processor + transistors)", zh: "createCPU（处理器 + 晶体管）" }, tx: "0x0ea87abe7406f88325a0f2a9895b00fd17e08924ef6328585d332ba54264acaa", block: 76586176, gas: 774019 },
+  { label: { en: "BEM approve (factory)", zh: "BEM 授权（工厂）" }, tx: "0xbde59876825d07c431af50e53d05fa1ad0c716a645cba2faf10eed8fa0aa5797", block: 76586164, gas: 46393 },
+  { label: { en: "BEM approve (transistors)", zh: "BEM 授权（晶体管）" }, tx: "0xc04768bd92621eee0d8b2586c84ffcf22f6f8933c23a9a4a3fbda1fcf616d927", block: 76590273, gas: 46381 },
+  { label: { en: "mint 200 NAND (id 0)", zh: "铸造 200 个 NAND（id 0）" }, tx: "0x79fb21b4cc25b47c6e6fae217783c7dbc22f20ef8d185762f6b8d68086d49330", block: 76590276, gas: 196099 },
+  { label: { en: "mint 40 LATCH (id 1)", zh: "铸造 40 个 LATCH（id 1）" }, tx: "0x819223d18b4520c4091e226923a8f5797d8cd1026a299e8447ae6e4bb8c8c63e", block: 76590278, gas: 103034 },
+];
+
+/** Circuit the live-verify panel checks on the Proof page. */
+export const VERIFY_TARGET = { processor: PROCESSOR, circuitId: 1n, steps: 8 } as const;
