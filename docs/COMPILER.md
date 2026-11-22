@@ -6,7 +6,7 @@ Verilog → Yosys (YoWASP, in-process WebAssembly) → `$_NAND_`/`$_NOT_`/`$_DFF
 ```bash
 cd compiler
 npx tsx src/cli.ts build ../circuits/lib/score.v --top score [--clock clk] [--out score.json] [--json]
-pnpm test                      # vitest, ~35-50 s: mapper unit tests + parity (25 RTL streams, 1000 model streams)
+pnpm test                      # vitest, 27 tests, 13.5-34 s measured: mapper unit tests + parity (25 RTL streams, 1000 model streams)
 pnpm parity:full               # 1000 streams x 50 ticks per circuit vs the RTL reference -> reports/s3-parity.json
 pnpm export:fixtures           # contracts/test/fixtures/s3-*.json (rows cross-checked vs RTL + model first)
 cd ../contracts && forge test --fork-url https://rpc.xlayer.tech --match-contract S3ParityTest -vv
@@ -40,7 +40,7 @@ write_json out.json
 - `-flatten`: one flat module, because REF is expensive on-chain.
 - `dfflegalize -cell $_DFF_P_ 01` turns every FF (enable, sync reset, etc.) into a plain posedge DFF plus logic.
 - `abc -g NAND` maps to `$_NAND_` and `$_NOT_` only. Running it **3×** shrinks `score.v` from 232 to 203 combinational
-  cells (counter and lfsr16 unchanged). A 4th or 6th pass gave 207; a unit-cost genlib gave 238 / 231
+  cells (counter and lfsr16 unchanged). A 4th or 6th pass gave 207; a unit-cost genlib gave 238 / 231 on score (but 66 vs 70 on lfsr16)
   (`npx tsx scripts/abc-variants.ts`). No `$_BUF_` or other cell types appear for the reference circuits.
 
 ## 2. Mapping rules (`src/map.ts`)
@@ -102,7 +102,7 @@ The compiled output is deterministic. These numbers are printed by `pnpm test`, 
 **Estimate in the CLI:** `gates × 2,400`. The basis is `eval(16)`: 1,405,707 gas for 590 NANDs, or 2,383 per gate.
 Ticks per chunk is `floor(50M / estimate)`.
 
-**Measured** on an X Layer mainnet fork at block 76,485,000 (`S3ParityTest -vv`):
+**Measured** on an X Layer mainnet fork at blocks 76,485,000 and 76,583,228 (`S3ParityTest -vv`; both runs gave identical gas):
 - Fresh processor created with `createCPU`, as the deployer via `vm.prank`.
 - Step gas is the in-EVM cost of the external `step` call from the test contract. It excludes the 21k intrinsic cost
   of a transaction or eth_call.
@@ -142,8 +142,8 @@ comments.
 **Results.**
 | Check | Command | Result |
 |---|---|---|
-| A, full: netlist vs RTL vs model, 1000 streams × 50 ticks per circuit | `pnpm parity:full` | see `compiler/reports/s3-parity.json`; filled in below |
-| A, default: 25 RTL streams + 1000 model streams per circuit; also matches the hand-built S2 netlists on 1000 streams | `pnpm test` | 25 tests pass |
+| A, full: netlist vs RTL vs model, 1000 streams × 50 ticks per circuit | `pnpm parity:full` | **0 mismatches** vs RTL and vs model, for each of counter, lfsr16 and score: 1000 streams, 50,000 ticks compared per circuit (seed 1; 21 s / 47 s / 104 s). Report: `compiler/reports/s3-parity.json` |
+| A, default: 25 RTL streams + 1000 model streams per circuit; also matches the hand-built S2 netlists on 1000 streams | `pnpm test` | 27/27 tests pass (2 files) |
 | Negative controls | `pnpm test` | output-0-stuck and latch-0-stuck mutants are caught by both goldens. Stuck-at-1 sweep over every NAND, 20 streams vs the model: counter 27/27, lfsr16 98/98, score 215/219 killed |
 | B: on-chain | `forge test --fork-url https://rpc.xlayer.tech --match-contract S3ParityTest -vv` | 3 tapeouts, `circuitInfo` and `netlist(id)` equal the compiled values, **600/600 step rows** (3 × 4 streams × 50 ticks) match `(newState, outputs)` |
 
@@ -163,7 +163,7 @@ comments.
     been checked.
 - **Shared Verilog frontend.** The RTL reference uses the same `read_verilog` frontend as synthesis. A frontend bug
   would affect both. The behavioural models and the hand-built S2 netlists are the independent checks.
-- **Speed.** The RTL reference costs about 50–300 ms per 50-tick stream on this machine (score is the slowest).
+- **Speed.** The RTL reference costs about 21 / 47 / 104 ms per 50-tick stream for counter / lfsr16 / score in the last full run (2026-11-22), and roughly 3× that under memory pressure (2026-11-21).
   That is why the default test uses 25 RTL streams and the 1000-stream run is a script.
 - **Gate count.** The 3× ABC recipe is empirical. NOT costs as much as NAND on-chain but ABC prices it lower, so
   there is room for a unit-cost mapper later.

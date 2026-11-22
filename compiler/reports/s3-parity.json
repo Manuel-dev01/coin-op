@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-21T09:38:09.154Z",
+  "date": "2026-11-22T12:56:16.766Z",
   "streams": 1000,
   "ticks": 50,
   "seed": 1,
@@ -14,7 +14,7 @@
       "rtlMismatches": 0,
       "modelMismatches": 0,
       "firstMismatches": [],
-      "seconds": 43.407
+      "seconds": 21.326
     },
     "lfsr16": {
       "gates": 114,
@@ -26,7 +26,7 @@
       "rtlMismatches": 0,
       "modelMismatches": 0,
       "firstMismatches": [],
-      "seconds": 147.416
+      "seconds": 46.763
     },
     "score": {
       "gates": 235,
@@ -38,7 +38,7 @@
       "rtlMismatches": 0,
       "modelMismatches": 0,
       "firstMismatches": [],
-      "seconds": 302.868
+      "seconds": 104.149
     }
   }
 }
