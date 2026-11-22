@@ -36,7 +36,8 @@ interface IContainer {
     /// @dev 0xc19d93fb. Nonce; increments on each execute.
     function state() external view returns (uint256);
 
-    /// @dev 0x523e3260. ERC-6551: returns 0x523e3260 for the owner, 0 otherwise.
+    /// @dev 0x523e3260. ERC-6551: returns 0x523e3260 for the owner, 0 otherwise (fork test). The trace shows it reads
+    ///      ownerOf, payments.paid(this) and market.listingOf(circuits, id); the listed-circuit case is unverified.
     function isValidSigner(address signer, bytes calldata context) external view returns (bytes4);
 
     /// @dev 0x1626ba7e. ERC-1271.

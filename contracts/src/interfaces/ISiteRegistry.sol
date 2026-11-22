@@ -39,7 +39,10 @@ interface ISiteRegistry {
     function fallbackPath(address container) external view returns (string memory);
     /// @dev 0x8951bab2.
     function isOpenedContainer(address container) external view returns (bool);
-    /// @dev 0xbcfe519c. Name from 4byte; semantics (holder or live operator) observed in the fork test.
+    /// @dev 0xbcfe519c. Name from 4byte. Fork test: true for the circuit holder (an EOA or a contract), for the
+    ///      container itself (it is its own valid signer), and for a live operator; false for anyone else. Holder
+    ///      checks go through container.isValidSigner, which also reads market.listingOf (a listed circuit is frozen,
+    ///      per TapeKit SPEC §11; not exercised in our tests).
     function canEdit(address container, address who) external view returns (bool);
     /// @dev 0x636f35d3 / 0xc85cf62b (names from 4byte; read in the fork test).
     function operatorOf(address container) external view returns (address);
