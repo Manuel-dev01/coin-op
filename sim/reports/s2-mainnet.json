@@ -1,0 +1,37 @@
+{
+  "processor": "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E",
+  "block": "76590477",
+  "at": "2026-11-22T14:58:34.034Z",
+  "counter4": {
+    "id": "1",
+    "info": {
+      "nIn": 1,
+      "nOut": 4,
+      "nState": 4,
+      "gateCount": 34
+    },
+    "netlistOk": true,
+    "infoOk": true,
+    "rows": 20,
+    "rowsOk": 20,
+    "simOk": 20,
+    "roundTripTicks": 40,
+    "roundTripOk": 40
+  },
+  "lfsr16": {
+    "id": "2",
+    "info": {
+      "nIn": 17,
+      "nOut": 16,
+      "nState": 16,
+      "gateCount": 124
+    },
+    "netlistOk": true,
+    "infoOk": true,
+    "rows": 20,
+    "rowsOk": 20,
+    "simOk": 20,
+    "roundTripTicks": 40,
+    "roundTripOk": 40
+  }
+}
