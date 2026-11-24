@@ -1,29 +1,28 @@
 // CARRY: CAB-1 v0 launch cabinet (rules: docs/CABINETS.md; IO standard: docs/CAB1.md).
 //
-// A carry pulse runs clockwise around a ring of 16 gates drawn as a 6x4 rectangle in the 8x8 frame.
-// Ring position 0 (top-left corner) is the carry-out gate; it is always lit. Press A (rising edge) while the
-// pulse is on the gate: +1 score, the ring speeds up, and the pulse is re-injected at a ring position drawn
-// from the LFSR. Press A anywhere else: lose a life. 3 lives; OVER when the third life is lost.
+// A carry pulse runs clockwise around a ring of 16 cells drawn as a 6x4 rectangle. Ring position 0 (top-left
+// corner of the ring) is the carry-out gate. The ring is drawn in reverse video: all 16 cells are lit except the
+// one the pulse is on (one NAND per cell instead of NAND + NOT). Three lit pixels outside the corner mark the gate.
+// Press A (rising edge) while the pulse is on the gate: +1, and the pulse jumps to a ring position picked by the
+// LFSR. Press A anywhere else: lose a life. 3 lives.
 //
-// This is the "target in its own frame" form of the game: q is the distance from the gate to the pulse, so
-// the gate never moves and the LFSR picks where the next pulse starts. It saves one 4->16 decoder and a 4-bit
-// comparator against drawing a moving target (docs/CABINETS.md has the measured difference).
-//
-// State (28 bits; all zero is the pre-RESET state):
+// State (27 bits; all zero is the pre-RESET state):
 //   q[3:0]  pulse position on the ring (0 = on the gate)
-//   l[8:0]  LFSR, x^9 + x^5 + 1 (Fibonacci, shifts right, fb = l[0] ^ l[5]); steps once per hit
-//   s[7:0]  score (u8; it cannot wrap: a hit needs a rising edge of A, so hits <= ticks/2 < 256 for maxTicks <= 511)
-//   k[1:0]  lives lost (lives = 3 - k, over = (k == 3))
-//   pa      A on the previous tick (rising-edge detector)
-//   d[1:0]  step divider: the pulse moves when d == 0, then d reloads with 3 - spd (period 4 - spd ticks)
-//   f[1:0]  sfx of the previous tick: 1 = hit, 2 = miss with lives left (the losing miss shows as OVER, sfx 0)
+//   l[8:0]  LFSR x^9 + x^5 + 1 (shifts right, new bit 8 = l[0] ^ l[5]); steps every tick while the game runs
+//   s[5:0]  score (max reachable in 270 gameplay ticks: compiler/scripts/cabinet-bounds.ts)
+//   k[1:0]  lives lost (lives = 3 - k)
+//   o       OVER
+//   npa     NOT (A on the previous tick)
+//   d[1:0]  step divider
+//   f[1:0]  inverted sfx of the previous tick: f[0] = ~hit, f[1] = ~miss
 //
-// RESET: q = 12 (4 steps before the gate), l = SEED[8:0] ^ 9'h100, s = k = f = 0, d = 3, pa = A.
-//        Only SEED[8:0] is used (a seed-dependent start position cost 12 NAND). The LFSR sticks at 0 only for
-//        SEED[8:0] = 0x100; that seed still plays, but every re-injection lands on position 0.
-// Speed: spd = min(s, 3): 4 ticks per step at score 0, then 3, 2, and 1 tick per step from score 3 on.
-// Freeze: while over, press = 0 and the divider holds, so no register changes; pa is 1 at the losing press
-//         and pa' = A | over keeps it at 1.
+// Step: the pulse moves on ticks where (d[0] & (d[1] | f1)) | f2, with f2 = score >= 8 and f1 = score bit 1 or 2
+// (f1 only matters below 8): every 4 ticks at score 0..1, every 2 ticks at 2..7, every tick from 8 on.
+// Hit:  q' = {l[8], l[4], 0, 0} + (1 if the pulse was due to move).
+// Over: the third miss sets k = 3. On the next tick (LIVES = 0, OVER = 0) the chip stops: alive = 0 puts l, d, npa
+//       and f at their fixed points and sets o. So from the first tick whose outputs show OVER = 1 no register
+//       changes until RESET. Nothing can score or cost a life on the in-between tick.
+// RESET: q = 15 (one step before the gate), l = SEED[8:0], s = k = o = 0, d = 3, A treated as released.
 module carry (
   input  wire        clk,
   input  wire        left,
@@ -38,95 +37,90 @@ module carry (
   output wire        over,
   output wire [2:0]  sfx
 );
-  reg [3:0] q;
-  reg [8:0] l;
-  reg [7:0] s;
-  reg [1:0] k;
-  reg       pa;
-  reg [1:0] d;
-  reg [1:0] f;
+  localparam SW = 6;
+  reg [3:0]    q;
+  reg [8:0]    l;
+  reg [SW-1:0] s;
+  reg [1:0]    k;
+  reg          o;
+  reg          npa;
+  reg [1:0]    d;
+  reg [1:0]    f;
 
   wire nr    = ~reset;
-  wire nov   = ~(k[0] & k[1]);          // not over
-  wire run   = nov & nr;
-  wire press = a & ~pa & run;
-  wire on    = (q == 4'd0);
+  wire nov   = ~(k[0] & k[1]);
+  wire alive = nov & nr;
+
+  // pulse position decode (shared by the view and the gate test)
+  wire [3:0] nq = ~q;
+  wire [3:0] lo = {q[1] & q[0], q[1] & nq[0], nq[1] & q[0], nq[1] & nq[0]};
+  wire [3:0] hq = {q[3] & q[2], q[3] & nq[2], nq[3] & q[2], nq[3] & nq[2]};
+
+  wire on    = lo[0] & hq[0];
+  wire press = a & npa & alive;
   wire hit   = press & on;
   wire miss  = press & ~on;
-  wire last  = k[1] & ~k[0];            // k == 2: this miss loses the last life
-  wire z     = ~(d[0] | d[1]);
-  wire stp   = z & run;
-  wire hi    = |s[7:2];
-  wire [1:0] spd = s[1:0] | {2{hi}};    // min(s, 3)
-  wire fb    = l[0] ^ l[5];
-  wire [3:0] rnd = {l[8], l[6], l[3], l[1]};
 
-  // score next, hand-structured ripple incrementer; mm folds RESET into the 'no carry' term
-  wire [8:0] sc, nsc;
-  assign sc[0] = hit;
-  assign nsc[0] = ~hit;
-  wire [7:0] sn;
+  wire f2  = |s[SW-1:3];
+  wire f1  = s[2] | s[1];
+  wire stp = ((d[0] & (d[1] | f1)) | f2) & alive;
+
+  // score next: ripple incrementer; RESET forces every carry to 1 and every mm to 0, which clears the register
+  wire [SW-1:0] sn;
+  wire [SW:0]   c;
+  assign c[0] = hit;
   genvar m;
   generate
-    for (m = 0; m < 8; m = m + 1) begin : sinc
-      wire mm = nr & nsc[m];
-      assign sn[m] = ~(~(s[m] & mm) & ~(~s[m] & sc[m]));
-      assign nsc[m+1] = ~(s[m] & sc[m]);
-      assign sc[m+1] = ~nsc[m+1];
+    for (m = 0; m < SW; m = m + 1) begin : inc
+      wire n  = ~(s[m] & c[m]);
+      wire mm = ~c[m+1];
+      assign c[m+1] = ~(n & nr);
+      assign sn[m] = ~(~(s[m] & mm) & ~(c[m] & mm));
     end
   endgenerate
 
-  // LFSR next, hand-structured 3-way mux (load / shift / hold) with shared selects
-  wire       lh = ~hit & nr;
-  wire [8:0] ln = ~(~({9{reset}} & (seed[8:0] ^ 9'h100)) & ~({9{hit}} & {fb, l[8:1]}) & ~({9{lh}} & l));
-
   always @(posedge clk) begin
-    pa <= a | (~nov & nr);
-    q  <= reset ? 4'd12 : hit ? rnd : q + {3'd0, stp};
-    l  <= ln;
-    s  <= sn;
-    k  <= nr ? k + {1'b0, miss} : 2'd0;
-    d  <= reset ? 2'd3 : ~run ? d : z ? ~spd : d - 2'd1;
-    f  <= {miss & ~last, hit};          // press is 0 on a RESET tick, so f clears there
+    npa  <= ~(a & alive);
+    q    <= (q + {3'd0, stp}) | {hit & l[8], hit & l[4], 2'b00} | {4{reset}};  // a hit happens only at q == 0
+    l    <= ~(~({9{reset}} & seed[8:0]) & ~({9{alive}} & {l[0] ^ l[5], l[8:1]}));
+    s    <= sn;
+    k[0] <= (k[0] ^ miss) & nr;
+    k[1] <= ~(~(k[1] & nr) & ~(k[0] & miss));
+    o    <= ~nov & nr;
+    d[0] <= ~(alive & d[0]);
+    d[1] <= ~(alive & (d[1] ^ ~d[0]));
+    f    <= {~miss, ~hit};
   end
 
   // ---- view (registers only) ---------------------------------------------------------------------------
-  // Pulse decoder, hand-structured (ABC keeps this form): lo/hi 2->4 predecode, one AND per ring cell.
-  wire [3:0] nq = ~q;
-  wire [3:0] lo = {~(~(q[1] & q[0])), ~(~(q[1] & nq[0])), ~(~(nq[1] & q[0])), ~(~(nq[1] & nq[0]))};
-  wire [3:0] hq = {~(~(q[3] & q[2])), ~(~(q[3] & nq[2])), ~(~(nq[3] & q[2])), ~(~(nq[3] & nq[2]))};
   wire [15:0] ring;
-  assign ring[0] = 1'b1;                // the gate (the pulse merges into it when q == 0)
   genvar i;
   generate
-    for (i = 1; i < 16; i = i + 1) begin : cell
-      assign ring[i] = lo[i % 4] & hq[i / 4];
+    for (i = 0; i < 16; i = i + 1) begin : cell
+      assign ring[i] = ~(lo[i % 4] & hq[i / 4]);
     end
   endgenerate
-
   // Ring layout: rows 2..5, cols 1..6, clockwise from (2,1).
-  //   pos  0..5  -> (2,1)..(2,6)     pos 6, 7  -> (3,6), (4,6)
-  //   pos  8..13 -> (5,6)..(5,1)     pos 14,15 -> (4,1), (3,1)
-  assign frame[15:0]  = 16'd0;
-  assign frame[16]    = 1'b0;
+  //   pos 0..5 -> (2,1)..(2,6)   6,7 -> (3,6),(4,6)   8..13 -> (5,6)..(5,1)   14,15 -> (4,1),(3,1)
+  // Gate marker (constant): (1,0), (1,1), (2,0).
+  assign frame[7:0]   = 8'd0;
+  assign frame[15:8]  = 8'b00000011;
+  assign frame[16]    = 1'b1;
   assign frame[22:17] = ring[5:0];
-  assign frame[23]    = 1'b0;
-  assign frame[24]    = 1'b0;
+  assign frame[24:23] = 2'd0;
   assign frame[25]    = ring[15];
   assign frame[29:26] = 4'd0;
   assign frame[30]    = ring[6];
-  assign frame[31]    = 1'b0;
-  assign frame[32]    = 1'b0;
+  assign frame[32:31] = 2'd0;
   assign frame[33]    = ring[14];
   assign frame[37:34] = 4'd0;
   assign frame[38]    = ring[7];
-  assign frame[39]    = 1'b0;
-  assign frame[40]    = 1'b0;
+  assign frame[40:39] = 2'd0;
   assign frame[46:41] = {ring[8], ring[9], ring[10], ring[11], ring[12], ring[13]};
   assign frame[63:47] = 17'd0;
 
-  assign score = {8'd0, s};
+  assign score = {{(16-SW){1'b0}}, s};
   assign lives = ~k;
-  assign over  = ~nov;
-  assign sfx   = {1'b0, f};
+  assign over  = o;
+  assign sfx   = {1'b0, ~f};
 endmodule

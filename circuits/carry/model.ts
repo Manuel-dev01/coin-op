@@ -1,47 +1,44 @@
 /**
- * CARRY behavioural model, written from the rules in docs/CABINETS.md (not from the Verilog netlist).
- * One call to `step` is one tick: outputs come from the state before the tick (CAB-1 Moore timing, docs/CAB1.md).
- *
- * The state uses the same fields as the registers in circuits/carry/carry.v, so the parity harness can compare
- * them every tick: q (pulse position), l (LFSR), s (score), k (lives lost), pa (A last tick), d (divider), f (sfx).
+ * CARRY behavioural model, written from the rules in docs/CABINETS.md (not from the gate structure).
+ * One call to `carryStep` is one tick; outputs come from the state before the tick (Moore, docs/CAB1.md).
  */
-
 export type CabInputs = { left: boolean; right: boolean; a: boolean; b: boolean; reset: boolean; seed: number };
 export type CabOutputs = { frame: bigint; score: number; lives: number; over: boolean; sfx: number };
 
 export type CarryState = {
-  pos: number; // 0..15, ring position of the pulse; 0 is the carry-out gate
+  pos: number; // 0..15, ring position of the pulse; 0 is the gate
   lfsr: number; // 9 bits
-  score: number; // 0..255
-  lost: number; // 0..3 lives lost
-  prevA: boolean;
-  div: number; // 0..3
-  sfx: number; // 0 none, 1 hit, 2 miss with lives left
+  score: number; // 0..63
+  lost: number; // 0..3
+  over: boolean;
+  released: boolean; // A was up on the previous tick
+  beat: number; // 0..3, free-running beat counter
+  sfx: number; // 0 none, 1 hit, 2 miss (3 only in the all-zero power-on state)
 };
 
-export const CARRY_START_POS = 12;
+export const CARRY_START_POS = 15;
 export const CARRY_LIVES = 3;
 
-/** The pre-RESET state: every register 0 (on-chain state starts as the caller passes it, normally zeros). */
+/** The pre-RESET state: every register 0. SFX is stored inverted, so this state shows SFX 3 (tick 0 only). */
 export function carryZero(): CarryState {
-  return { pos: 0, lfsr: 0, score: 0, lost: 0, prevA: false, div: 0, sfx: 0 };
+  return { pos: 0, lfsr: 0, score: 0, lost: 0, over: false, released: false, beat: 0, sfx: 3 };
 }
 
-/** x^9 + x^5 + 1, Fibonacci form shifting right: the new bit 8 is bit0 XOR bit5. Period 511 on nonzero states. */
+/** x^9 + x^5 + 1, shifting right: the new bit 8 is bit 0 XOR bit 5. */
 export function carryLfsrStep(l: number): number {
-  const fb = (l ^ (l >> 5)) & 1;
-  return (l >> 1) | (fb << 8);
+  return (l >> 1) | (((l ^ (l >> 5)) & 1) << 8);
 }
 
-/** Where the pulse is re-injected after a hit: LFSR bits {8,6,3,1} as a 4-bit number (bit 8 is the MSB). */
-export function carryReinject(l: number): number {
-  const bit = (i: number) => (l >> i) & 1;
-  return (bit(8) << 3) | (bit(6) << 2) | (bit(3) << 1) | bit(1);
+/** Does the pulse move this tick? Every 4th tick at score 0..1, every 2nd at 2..7, every tick from 8 on. */
+export function carryMoves(score: number, beat: number): boolean {
+  if (score >= 8) return true;
+  if (score >= 2) return beat % 2 === 1;
+  return beat === 3;
 }
 
-/** Ticks per pulse step: 4 at score 0, then 3, 2, and 1 from score 3 on. */
-export function carryPeriod(score: number): number {
-  return 4 - Math.min(score, 3);
+/** Where a hit throws the pulse: LFSR bits 8 and 4 choose 0, 4, 8 or 12, plus the move it was due. */
+export function carryJump(lfsr: number, moves: boolean): number {
+  return ((lfsr >> 8) & 1) * 8 + ((lfsr >> 4) & 1) * 4 + (moves ? 1 : 0);
 }
 
 /** Ring position -> [row, col]: a 6x4 rectangle (rows 2..5, cols 1..6) walked clockwise from (2,1). */
@@ -52,65 +49,48 @@ export function carryRingCell(p: number): [number, number] {
   return [18 - p, 1];
 }
 
+const px = (r: number, c: number) => 1n << BigInt(r * 8 + c);
+
 export function carryView(s: CarryState): CabOutputs {
-  let frame = 0n;
-  const lit = (p: number) => {
-    const [r, c] = carryRingCell(p);
-    frame |= 1n << BigInt(r * 8 + c);
-  };
-  lit(0); // the gate is always lit
-  lit(s.pos); // the pulse (merges with the gate when it is on it)
-  return { frame, score: s.score, lives: CARRY_LIVES - s.lost, over: s.lost >= CARRY_LIVES, sfx: s.sfx };
+  let frame = px(1, 0) | px(1, 1) | px(2, 0); // gate marker
+  for (let p = 0; p < 16; p++) if (p !== s.pos) frame |= px(...carryRingCell(p)); // reverse video: the pulse is dark
+  return { frame, score: s.score, lives: CARRY_LIVES - s.lost, over: s.over, sfx: s.sfx };
 }
 
 export function carryNext(s: CarryState, i: CabInputs): CarryState {
-  if (i.reset) {
-    return { pos: CARRY_START_POS, lfsr: (i.seed & 0x1ff) ^ 0x100, score: 0, lost: 0, prevA: i.a, div: 3, sfx: 0 };
-  }
-  const over = s.lost >= CARRY_LIVES;
-  if (over) return { ...s, prevA: true }; // frozen (prevA is already true: the losing tick was a press)
-  const press = i.a && !s.prevA;
+  if (i.reset) return { pos: CARRY_START_POS, lfsr: i.seed & 0x1ff, score: 0, lost: 0, over: false, released: true, beat: 3, sfx: 0 };
+  // No lives left: the first such tick (OVER still 0) shuts the chip down, later ones change nothing.
+  if (s.lost === CARRY_LIVES) return { ...s, lfsr: 0, over: true, released: true, beat: 3, sfx: 0 };
+  const press = i.a && s.released;
   const hit = press && s.pos === 0;
   const miss = press && s.pos !== 0;
-  const moves = s.div === 0;
-  const next: CarryState = {
-    pos: hit ? carryReinject(s.lfsr) : (s.pos + (moves ? 1 : 0)) & 15,
-    lfsr: hit ? carryLfsrStep(s.lfsr) : s.lfsr,
-    score: (s.score + (hit ? 1 : 0)) & 0xff,
+  const moves = carryMoves(s.score, s.beat);
+  return {
+    pos: hit ? carryJump(s.lfsr, moves) : (s.pos + (moves ? 1 : 0)) % 16,
+    lfsr: carryLfsrStep(s.lfsr),
+    score: (s.score + (hit ? 1 : 0)) % 64,
     lost: s.lost + (miss ? 1 : 0),
-    prevA: i.a,
-    div: moves ? carryPeriod(s.score) - 1 : s.div - 1,
-    sfx: hit ? 1 : miss && s.lost < CARRY_LIVES - 1 ? 2 : 0,
+    over: false,
+    released: !i.a,
+    beat: (s.beat + 1) % 4,
+    sfx: hit ? 1 : miss ? 2 : 0,
   };
-  return next;
 }
 
-/** One tick: (outputs of this tick, state after it). */
 export function carryStep(s: CarryState, i: CabInputs): { out: CabOutputs; next: CarryState } {
   return { out: carryView(s), next: carryNext(s, i) };
 }
 
-/** The register encoding used by circuits/carry/carry.v. */
+/** The register encoding of circuits/carry/carry.v, for state parity. */
 export function carryRegs(s: CarryState): Record<string, bigint> {
   return {
     q: BigInt(s.pos),
     l: BigInt(s.lfsr),
     s: BigInt(s.score),
     k: BigInt(s.lost),
-    pa: s.prevA ? 1n : 0n,
-    d: BigInt(s.div),
-    f: BigInt(s.sfx),
-  };
-}
-
-export function carryFromRegs(r: Record<string, bigint>): CarryState {
-  return {
-    pos: Number(r.q ?? 0n),
-    lfsr: Number(r.l ?? 0n),
-    score: Number(r.s ?? 0n),
-    lost: Number(r.k ?? 0n),
-    prevA: (r.pa ?? 0n) !== 0n,
-    div: Number(r.d ?? 0n),
-    sfx: Number(r.f ?? 0n),
+    o: s.over ? 1n : 0n,
+    npa: s.released ? 1n : 0n,
+    d: BigInt(s.beat),
+    f: BigInt(3 - s.sfx),
   };
 }

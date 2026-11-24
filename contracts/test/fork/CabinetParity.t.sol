@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {Test, console} from "forge-std/Test.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {ITapeOutProcessor} from "../../src/interfaces/ITapeOutProcessor.sol";
+import {ReplayVerifier} from "../../src/ReplayVerifier.sol";
 
 interface ICabErc20 {
     function approve(address, uint256) external returns (bool);
@@ -117,7 +118,7 @@ contract CabinetParityTest is Test {
         }
     }
 
-    // rows: carry 4 rounds x 271 steps x ~0.87M gas fits one test; bitrain (~1.5M per step) needs two
+    // rows: carry 4 rounds x 271 steps x ~0.68M gas fits one test; bitrain (~1.2M per step) needs two
     function test_carryRows() public view {
         _checkRows(ids[0], names[0], _fixture(names[0]), 0, 4);
     }
@@ -131,7 +132,7 @@ contract CabinetParityTest is Test {
     }
 
     // gas: each round as one chained call (final state must match), 30-tick chunks, ticks per 50M-gas call.
-    // A bitrain round costs ~0.55G gas here, so one round per test.
+    // Each test stays under Foundry's default 2^30 gas limit.
     function test_carryRounds01() public view {
         _checkRounds(ids[0], names[0], _fixture(names[0]), 0, 2);
     }
@@ -154,6 +155,42 @@ contract CabinetParityTest is Test {
 
     function test_bitrainRound3() public view {
         _checkRounds(ids[1], names[1], _fixture(names[1]), 3, 4);
+    }
+
+    // The contracts' own verifier on the real chips: runChunk gas for 30 ticks, and verifyFull (round 2, "antibot",
+    // which ends early) must agree with the fixture's OVER tick and score.
+    function test_replayVerifier() public {
+        ReplayVerifier v = new ReplayVerifier();
+        for (uint256 i = 0; i < 2; i++) {
+            _verifier(v, ids[i], names[i], _fixture(names[i]));
+        }
+    }
+
+    function _verifier(ReplayVerifier v, uint256 id, string memory name, string memory j) internal view {
+        uint32 nState = uint32(j.readUint(".nState"));
+        bytes memory s0 = new bytes((uint256(nState) + 7) / 8);
+        bytes memory replay = j.readBytes(".rounds[0].replay");
+        uint256 g = gasleft();
+        v.runChunk(p, id, s0, replay, uint16(j.readUint(".rounds[0].seed")), 0, CHUNK);
+        console.log(string.concat(name, ": ReplayVerifier.runChunk(30 ticks) gas"), g - gasleft());
+
+        ReplayVerifier.Round memory r;
+        r.processor = p;
+        r.circuitId = id;
+        r.nState = nState;
+        r.seed = uint16(j.readUint(".rounds[2].seed"));
+        r.maxTicks = 270;
+        r.nTicks = uint32(j.readUint(".rounds[2].overTick"));
+        r.score = uint16(j.readUint(".rounds[2].score"));
+        bytes memory full = j.readBytes(".rounds[2].replay");
+        bytes memory cut = new bytes((uint256(r.nTicks) + 1) / 2);
+        for (uint256 k = 0; k < cut.length; k++) {
+            cut[k] = full[k];
+        }
+        if (r.nTicks % 2 == 1) cut[cut.length - 1] = cut[cut.length - 1] & 0x0f;
+        (ReplayVerifier.Verdict verdict, uint16 sc,) = v.verifyFull(r, cut);
+        assertEq(uint256(verdict), uint256(ReplayVerifier.Verdict.Holds), string.concat(name, " verdict"));
+        assertEq(sc, r.score, string.concat(name, " score"));
     }
 
     function _checkInfo(uint256 id, string memory j) internal view {
@@ -254,7 +291,7 @@ contract CabinetParityTest is Test {
     }
 
     /// 30-tick chunks (the first one, from the zero state, and the last full one), and how many ticks fit in one
-    /// 50M-gas call (inside the EVM; the 21k intrinsic and calldata gas of a real eth_call are not included).
+    /// 50M-gas eth_call (net of the 21k intrinsic gas; calldata gas is not included).
     function _chunks(uint256 id, bytes memory s0, bytes memory sLast, bytes[] memory rin, RoundGas memory G)
         internal
         view
@@ -266,6 +303,7 @@ contract CabinetParityTest is Test {
         g = gasleft();
         runner.run(p, id, sLast, rin, lastFrom, CHUNK);
         G.chunkLast = g - gasleft();
-        G.fit = runner.runBudget{gas: ETH_CALL_CAP}(p, id, s0, rin, 2_000_000);
+        // reserve = one step plus 5%; the cap is net of the 21k intrinsic gas
+        G.fit = runner.runBudget{gas: ETH_CALL_CAP - 21_000}(p, id, s0, rin, (G.chunk0 / CHUNK) * 105 / 100);
     }
 }

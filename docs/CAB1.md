@@ -25,14 +25,15 @@ All TapeOut IO is bit-packed LSB-first: bit *i* is `byte[i >> 3] >> (i & 7) & 1`
 
 | Bit | Signal | Verilog port (declaration order) |
 |---|---|---|
-| 0..63 | FRAME: bit `row*8 + col` = lit; row 0 is the top row, col 0 the left column | `output [63:0] frame` |
+| 0..63 | FRAME: bit `row*8 + col` = lit; row 0 is the top row, col 0 the left column. Cabinets may draw in reverse video (objects dark on a lit field); both launch cabinets do, see CABINETS.md | `output [63:0] frame` |
 | 64..79 | SCORE (u16, LSB at bit 64) | `output [15:0] score` |
 | 80..81 | LIVES (u2) | `output [1:0] lives` |
 | 82 | OVER | `output over` |
 | 83..85 | SFX (u3 event code, 0 = none) | `output [2:0] sfx` |
 
 **State:** `nState` LATCH bits, opaque to the engine, canonical length `ceil(nState/8)` bytes. The pre-RESET
-state is all zeros (that is what the engine passes for tick 0).
+state is all zeros (that is what the engine passes for tick 0). Its view must show OVER = 0 (the web player shows
+tick 0 on its ready screen); other fields of that view are unspecified and never scored.
 
 ### How the Verilog ports become these bits
 The compiler (`compiler/`, docs/COMPILER.md §2) numbers inputs and outputs by **port declaration order**, each port
@@ -77,10 +78,11 @@ Let `S_t` be the state passed to tick *t* and `I_t` its inputs. Tick *t* is `ste
 
 - **Score:** SCORE in the outputs of the first gameplay tick `t ∈ [1, maxTicks]` whose outputs show OVER = 1;
   if there is none, SCORE in the outputs of tick `maxTicks`. This is the rule in `contracts/src/Cab1.sol`.
-- Consequence of Moore timing: the buttons of tick `maxTicks` cannot change the score, and the press that loses
-  the last life shows as OVER one tick later.
+- Consequence of Moore timing: the buttons of tick `maxTicks` cannot change the score.
+- OVER may follow LIVES = 0 by a tick. Both launch cabinets do this: the losing event on tick *t* shows as LIVES = 0
+  (OVER = 0) on tick *t*+1 and as OVER = 1 on tick *t*+2. Nothing can score or cost a life in between.
 - **Freeze:** once a cabinet's outputs show OVER = 1, its state must not change on any non-RESET tick
-  (`newState == state`, bit for bit). So SCORE, LIVES and the FRAME stop changing too. Because of this, the score
+  (`newState == state`, bit for bit), starting with the first tick that shows OVER. So SCORE, LIVES and the FRAME stop changing too. Because of this, the score
   equals SCORE of the final state's view, whether or not the round ended early. Tested on every OVER tick of
   1,000 streams per cabinet (§5).
 - **RESET** has priority over everything at any tick and must reset the whole state from SEED alone, so a round
@@ -95,25 +97,30 @@ SFX is the event of the **previous** tick (it is state, like everything else):
 |---|---|
 | 0 | nothing |
 | 1 | scored (+1) |
-| 2 | lost a life, lives left |
-| 3..7 | unused in v0 |
+| 2 | lost a life (including the last one) |
+| 3 | only in CARRY's power-on view (tick 0 from the all-zero state), because it stores SFX inverted. Ignore tick 0 |
+| 4..7 | unused in v0 |
 
-The event that ends the game shows as OVER rising, with SFX 0 (the frozen state keeps SFX at 0). Frontends play
-the game-over sound on OVER's rising edge.
+SFX is 0 on every tick that shows OVER = 1. Play the game-over sound on OVER's rising edge.
 
 ## 4. Cost of the standard (measured)
-Every output bit must be its own netlist element at the tail (docs/NETLIST.md §1), so **86 outputs cost at least
-86 cells**. An unused output (a dark frame pixel, SCORE's high byte) costs one `NAND(1,1)`. A latch driving an
-output directly costs a double inverter (1 NAND if the logic already has the inverse, else 2). Measured tails
-from `npx tsx src/cli.ts build`:
+Every output bit must be its own netlist element at the tail (docs/NETLIST.md §1), so **86 outputs need at least 86
+tail cells**. A tail cell is free only if it is also the last gate of real logic ("direct"). A constant output (an
+unused pixel, SCORE's high byte) costs one NAND. An output driven by a latch costs one NAND, or two if the logic has
+no inverse of it yet. From the compiler's `tail` statistics (`tail-only` = duplicated + constant + double-inverted +
+new pre-inverters, i.e. NANDs that exist only because of the output list):
 
-| Circuit | Tail: direct / duplicated / constant / double-inverted | NAND spent only on the tail |
-|---|---|---|
-| `cab1_template` (a 16-bit counter) | 0 / 0 / 69 / 17 | 103 |
-| CARRY | 14 / 4 / 58 / 10 (8 reuse an existing inverter) | 66 |
-| BIT RAIN | 65 / 2 / 9 / 10 (5 reuse an existing inverter) | 30 |
+| Circuit | direct | duplicated | constant | double-inverted | new pre-inverters | tail-only NAND | total NAND |
+|---|---|---|---|---|---|---|---|
+| `cab1_template` (16-bit counter) | 0 | 0 | 69 | 17 | 0 | **86** | 220 |
+| CARRY | 18 | 2 | 59 | 7 | 1 | **69** | 250 |
+| BIT RAIN | 64 | 2 | 9 | 11 | 3 | **25** | 449 |
 
-"Direct" cells are the last gate of the frame logic, so they cost nothing extra.
+Two ways to keep a cabinet small, both used by the launch cabinets:
+- **Reverse video.** A dark object on a lit field is `NAND(row, col)`, one direct tail cell per pixel. A lit object on
+  a dark field needs NAND plus NOT.
+- **Freeze by fixed point, not by hold.** Clear a register to a value its own next-state logic maps to itself (an XOR
+  LFSR at 0) instead of adding a hold input to every bit (3 NAND per bit instead of 6 for a loadable LFSR).
 
 ## 5. Checklist for a new cabinet
 1. Copy `circuits/cab1_template.v`, keep the ports, write Moore outputs (registers only).

@@ -4,7 +4,7 @@
  *     every register, every tick
  *   - netlist == RTL reference (Yosys sat -seq on the pre-synthesis Verilog): CAB_RTL_STREAMS streams (default 2)
  *     x 270 ticks. sat -seq costs ~5 s (carry) / ~13 s (bitrain) per 270-tick stream, so the larger RTL run is
- *     scripts/cabinet-parity.ts (report: reports/cab-parity.json)
+ *     scripts/cabinet-parity.ts (reports: reports/cab-parity-<cabinet>.json)
  *   - gameplay: OVER when lives run out, freeze after OVER, scoring, RESET+SEED determinism, Moore outputs
  */
 import { beforeAll, describe, expect, it } from "vitest";
@@ -71,6 +71,8 @@ for (const cab of CABINETS as Cabinet[]) {
       const types = new Set(Object.values(c.yosysJson.modules[cab.top]!.cells).map((x) => x.type));
       for (const t of types) expect(["$_NAND_", "$_NOT_", "$_DFF_P_"]).toContain(t);
       expect(c.warnings).toEqual([]);
+      expect(c.nNand).toBeLessThanOrEqual(cab.budget.nand);
+      expect(c.nLatch).toBeLessThanOrEqual(cab.budget.latch);
       expect([c.nIn, c.nOut]).toEqual([21, 86]);
       expect(c.ioMap.clock).toBe("clk");
       let first = 0;
@@ -100,7 +102,7 @@ for (const cab of CABINETS as Cabinet[]) {
       const overs = cov.filter((x) => x.reachedOver).length;
       const sfx = new Set(cov.flatMap((x) => x.sfx));
       console.log(`${cab.top}: coverage max score ${maxScore}, ${overs}/${MODEL_STREAMS} streams reach OVER, sfx codes ${[...sfx].sort().join(",")}`);
-      expect(maxScore).toBeGreaterThanOrEqual(cab.top === "carry" ? 12 : 24); // the top speed level is exercised
+      expect(maxScore).toBeGreaterThanOrEqual(cab.top === "carry" ? 12 : 30); // the top speed level is exercised
       expect(overs).toBeGreaterThan(100);
       expect([...sfx].sort()).toEqual(["0", "1", "2"]);
     }, 300_000);
@@ -210,16 +212,25 @@ describe("gameplay (netlist on sim/)", () => {
     expect(period(bitrainLfsrStep)).toBe(65535);
   });
 
-  it("CARRY: three misses end the game; LIVES 3,2,1,0; SFX 2,2 then OVER", () => {
+  it("CARRY: three misses end the game; LIVES 3,2,1,0; SFX 2 per miss; OVER one tick after LIVES = 0", () => {
     const { c, circ } = compiled.get("carry")!;
-    // pulse starts at ring position 12 and needs 16 ticks to reach the gate: press-release three times
-    const inp = [tick({ reset: true, seed: 0x00a5 }), tick(), tick({ a: true }), tick(), tick({ a: true }), tick(), tick({ a: true }), tick(), tick({ a: true }), tick()];
+    // The pulse moves onto the gate on tick 1 and leaves it on tick 5 (4 ticks per step), so wait until tick 6.
+    const inp = [tick({ reset: true, seed: 0x00a5 }), ...Array.from({ length: 5 }, () => tick()), tick({ a: true }), tick(), tick({ a: true }), tick(), tick({ a: true }), tick(), tick({ a: true }), tick()];
     const { outs } = play(circ, c, inp);
-    // outputs of tick t show the state after tick t-1: the miss on tick 2 shows on tick 3
-    expect(outs.slice(1).map((o) => Number(o.lives))).toEqual([3, 3, 2, 2, 1, 1, 0, 0, 0]);
-    expect(outs.slice(1).map((o) => Number(o.over))).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 1]);
-    expect(outs.slice(1).map((o) => Number(o.sfx))).toEqual([0, 0, 2, 0, 2, 0, 0, 0, 0]);
+    // outputs of tick t show the state after tick t-1: the miss on tick 6 shows on tick 7
+    expect(outs.slice(6).map((o) => Number(o.lives))).toEqual([3, 2, 2, 1, 1, 0, 0, 0]);
+    expect(outs.slice(6).map((o) => Number(o.sfx))).toEqual([0, 2, 0, 2, 0, 2, 0, 0]);
+    expect(outs.slice(6).map((o) => Number(o.over))).toEqual([0, 0, 0, 0, 0, 0, 1, 1]);
     expect(outs.every((o) => o.score === 0n)).toBe(true);
+  });
+
+  it("CARRY: holding A is one press (rising edge), not a press every tick", () => {
+    const { c, circ } = compiled.get("carry")!;
+    const inp = [tick({ reset: true, seed: 0x00a5 }), ...Array.from({ length: 60 }, () => tick({ a: true }))];
+    const { outs } = play(circ, c, inp);
+    const last = outs[outs.length - 1]!;
+    expect(last.lives).toBe(2n); // the press on tick 1 (pulse at position 15) misses; holding costs nothing more
+    expect(last.score).toBe(0n);
   });
 
   it("CARRY: scripted perfect play for 270 ticks (press A exactly when the pulse is on the gate)", () => {
@@ -229,16 +240,16 @@ describe("gameplay (netlist on sim/)", () => {
       let s = carryZero();
       const inp: PortValues[] = [];
       for (let t = 0; t < 270; t++) {
-        const i: CabInputs = { ...idle, reset: t === 0, seed, a: t > 0 && s.pos === 0 && !s.prevA };
+        const i: CabInputs = { ...idle, reset: t === 0, seed, a: t > 0 && s.pos === 0 && s.released };
         inp.push(toPortInputs(i));
         s = carryNext(s, i);
       }
       const { outs, final } = play(circ, c, inp);
       const last = unpackOutputs(c, stepBits(circ, final, new Uint8Array(21)).outputs); // outputs of tick 270
-      // score climbs by exactly 1 on the tick after each hit, which shows sfx 1; no life is ever lost
       for (let t = 2; t < outs.length; t++) {
         const d = outs[t]!.score! - outs[t - 1]!.score!;
-        expect(d === 0n || (d === 1n && outs[t]!.sfx === 1n)).toBe(true);
+        expect(outs[t]!.sfx).toBe(d === 1n ? 1n : 0n); // every +1 shows SFX 1 on the same tick, and nothing else does
+        expect(d === 0n || d === 1n).toBe(true);
       }
       expect(last.lives).toBe(3n);
       expect(last.over).toBe(0n);
@@ -249,55 +260,51 @@ describe("gameplay (netlist on sim/)", () => {
     console.log(`carry perfect play, 270 ticks: ${results.join("; ")}`);
   });
 
-  it("BIT RAIN: walking into glitches ends the game; each hit costs one life; the bot scores", () => {
+  it("BIT RAIN: walking into glitches ends the game one life at a time; the bot scores", () => {
     const { c, circ } = compiled.get("bitrain")!;
     const cab = CABINETS.find((x) => x.top === "bitrain")!;
-    // antibot streams with no noise: find one that reaches OVER, check lives step 3 -> 2 -> 1 -> 0 one at a time
-    let s = cab.model.zero();
-    const inp: PortValues[] = [];
-    for (let t = 0; t < 600; t++) {
-      const b = t === 0 ? idle : cab.model.antibot(s);
-      const i: CabInputs = { ...b, reset: t === 0, seed: 0x2468 };
-      inp.push(toPortInputs(i));
-      s = cab.model.step(s, i).next;
-    }
-    const { outs } = play(circ, c, inp);
-    const lives = outs.slice(1).map((o) => Number(o.lives));
+    const round = (pick: (s: any) => Omit<CabInputs, "reset" | "seed">, ticks: number) => {
+      let s = cab.model.zero();
+      const inp: PortValues[] = [];
+      for (let t = 0; t < ticks; t++) {
+        const i: CabInputs = { ...(t === 0 ? idle : pick(s)), reset: t === 0, seed: 0x2468 };
+        inp.push(toPortInputs(i));
+        s = cab.model.step(s, i).next;
+      }
+      return play(circ, c, inp).outs;
+    };
+    const outs = round(cab.model.antibot, 600);
     const overAt = outs.findIndex((o) => o.over === 1n);
     expect(overAt).toBeGreaterThan(0);
-    expect(lives[overAt - 1]).toBe(0);
-    const changes = lives.filter((x, t) => t > 0 && x !== lives[t - 1]);
-    expect(changes).toEqual([2, 1, 0]);
-    // the losing hit shows as OVER with sfx 0; earlier hits show sfx 2
-    expect(outs[overAt]!.sfx).toBe(0n);
-    expect(outs.filter((o) => o.sfx === 2n).length).toBe(2);
-    // noise-free bot: scores, every score step is +1 with sfx 1
-    let b = cab.model.zero();
-    const binp: PortValues[] = [];
-    for (let t = 0; t < 270; t++) {
-      const i: CabInputs = { ...(t === 0 ? idle : cab.model.bot(b)), reset: t === 0, seed: 0x2468 };
-      binp.push(toPortInputs(i));
-      b = cab.model.step(b, i).next;
-    }
-    const bo = play(circ, c, binp).outs;
+    const lives = outs.slice(1).map((o) => Number(o.lives));
+    expect(lives.filter((x, t) => t > 0 && x !== lives[t - 1])).toEqual([2, 1, 0]);
+    expect(outs[overAt - 1]!.lives).toBe(0n); // OVER follows LIVES = 0 by one tick
+    expect(outs[overAt - 2]!.lives).toBe(1n);
+    expect(outs.slice(1).filter((o) => o.sfx === 2n).length).toBe(3);
+    const bo = round(cab.model.bot, 270);
     for (let t = 2; t < bo.length; t++) {
       const d = bo[t]!.score! - bo[t - 1]!.score!;
-      expect(d === 0n || (d === 1n && bo[t]!.sfx === 1n)).toBe(true);
+      expect(d === 0n || d === 1n).toBe(true);
+      expect(bo[t]!.sfx === 1n).toBe(d === 1n);
     }
-    console.log(`bitrain: antibot OVER at tick ${overAt}; bot score after 270 ticks ${bo[bo.length - 1]!.score} (seed 0x2468)`);
+    console.log(`bitrain: antibot OVER at tick ${overAt}; bot score after 270 ticks ${bo[bo.length - 1]!.score}, lives ${bo[bo.length - 1]!.lives} (seed 0x2468)`);
     expect(Number(bo[bo.length - 1]!.score)).toBeGreaterThanOrEqual(10);
   });
 
-  it("frame 1 (first frame after RESET) is the documented start screen", () => {
-    const carry = compiled.get("carry")!;
-    const o1 = play(carry.circ, carry.c, [tick({ reset: true, seed: 7 }), tick()]).outs[1]!;
-    // gate at (2,1), pulse at ring position 12 = (5,2)
-    expect(o1.frame).toBe((1n << 17n) | (1n << 42n));
-    expect([o1.score, o1.lives, o1.over, o1.sfx]).toEqual([0n, 3n, 0n, 0n]);
-    const br = compiled.get("bitrain")!;
-    const b1 = play(br.circ, br.c, [tick({ reset: true, seed: 7 }), tick()]).outs[1]!;
-    // rows 1..6 empty, player at lane 3 on row 7; row 0 previews the first spawn
-    expect(b1.frame! >> 8n).toBe(1n << (56n - 8n + 3n));
-    expect([b1.score, b1.lives, b1.over, b1.sfx]).toEqual([0n, 3n, 0n, 0n]);
+  it("start screen (outputs of tick 1) and power-on view (outputs of tick 0 from the zero state)", () => {
+    const start = (top: string) => {
+      const x = compiled.get(top)!;
+      return play(x.circ, x.c, [tick({ reset: true, seed: 7 }), tick()]).outs;
+    };
+    const rows = (frame: bigint) => Array.from({ length: 8 }, (_, r) => Array.from({ length: 8 }, (_, k) => ((frame >> BigInt(r * 8 + k)) & 1n ? "#" : ".")).join(""));
+    const ca = start("carry");
+    expect(rows(ca[1]!.frame!)).toEqual(["........", "##......", "#######.", "......#.", ".#....#.", ".######.", "........", "........"]); // pulse (dark) at position 15 = (3,1)
+    const br = start("bitrain");
+    expect(rows(br[1]!.frame!).slice(1)).toEqual([...Array(6).fill("########"), "###.####"]); // empty field, player (dark) in lane 3
+    for (const o of [ca, br]) {
+      expect([o[1]!.score, o[1]!.lives, o[1]!.over, o[1]!.sfx]).toEqual([0n, 3n, 0n, 0n]);
+      expect([o[0]!.score, o[0]!.lives, o[0]!.over]).toEqual([0n, 3n, 0n]); // power-on: not OVER
+    }
+    expect([ca[0]!.sfx, br[0]!.sfx]).toEqual([3n, 0n]); // CARRY stores SFX inverted, so its power-on view shows 3
   });
 });

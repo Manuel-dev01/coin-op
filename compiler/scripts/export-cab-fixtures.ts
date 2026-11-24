@@ -17,7 +17,7 @@ import { bytesToHex, packBits } from "../../sim/src/bits.js";
 import { buildCircuit, stepBits } from "../../sim/src/circuit.js";
 import { compileVerilog } from "../src/synth.js";
 import { rtlSimulate, type PortValues } from "../src/rtl.js";
-import { diffTraces, rng, unpackOutputs } from "../src/harness.js";
+import { diffTraces, rng } from "../src/harness.js";
 import { CABINETS, cabSource, regMap, runCabModel, runCabNetlist, toPortInputs, type Buttons, type CabInputs } from "../test/cabinets.js";
 
 const arg = (k: string, d: string) => {
@@ -83,7 +83,6 @@ for (const cab of CABINETS) {
       firstRow: rows.length,
       finalState: bytesToHex(packBits(final)),
       finalOutputs: bytesToHex(packBits(stepBits(circ, final, new Uint8Array(c.nIn)).outputs)),
-      finalView: { score: Number(unpackOutputs(c, stepBits(circ, final, new Uint8Array(c.nIn)).outputs).score) },
     });
     for (const row of tr.rows)
       rows.push({ state: bytesToHex(packBits(row.state)), inputs: bytesToHex(packBits(row.inputs)), newState: bytesToHex(packBits(row.newState)), outputs: bytesToHex(packBits(row.outputs)) });

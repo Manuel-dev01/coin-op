@@ -51,17 +51,17 @@ export const CAB1_OUTPUTS = [
   { name: "sfx", width: 3 },
 ];
 
-const carryBot = (s: CarryState): Buttons => ({ left: false, right: false, b: false, a: s.lost < 3 && s.pos === 0 && !s.prevA });
-const carryAntibot = (s: CarryState): Buttons => ({ left: false, right: false, b: false, a: s.pos !== 0 && !s.prevA });
+const carryBot = (s: CarryState): Buttons => ({ left: false, right: false, b: false, a: s.lost < 3 && s.pos === 0 && s.released });
+const carryAntibot = (s: CarryState): Buttons => ({ left: false, right: false, b: false, a: s.pos !== 0 && s.released });
 
 /** Walk under the lowest data bit; step out from under a glitch that is about to land. */
 const bitrainBot = (s: BitRainState): Buttons => {
   const bottom = s.rows[s.rows.length - 1] ?? null;
-  const danger = bottom?.present && bottom.glitch ? bitrainLanes(bottom) : [];
+  const danger = bottom?.kind === "glitch" ? bitrainLanes(bottom) : [];
   let target = s.player;
   for (let r = s.rows.length - 1; r >= 0; r--) {
     const row = s.rows[r];
-    if (row?.present && !row.glitch) {
+    if (row?.kind === "left" || row?.kind === "right") {
       target = bitrainLanes(row)[0]!;
       break;
     }
@@ -75,7 +75,7 @@ const bitrainAntibot = (s: BitRainState): Buttons => {
   let target = s.player;
   for (let r = s.rows.length - 1; r >= 0; r--) {
     const row = s.rows[r];
-    if (row?.present && row.glitch) {
+    if (row?.kind === "glitch") {
       target = bitrainLanes(row)[0]!;
       break;
     }
@@ -87,14 +87,14 @@ export const CABINETS: Cabinet<any>[] = [
   {
     top: "carry",
     file: "carry/carry.v",
-    regs: ["q", "l", "s", "k", "pa", "d", "f"],
+    regs: ["q", "l", "s", "k", "o", "npa", "d", "f"],
     budget: { nand: 250, latch: 50 },
     model: { zero: carryZero, step: carryStep, regs: carryRegs, bot: carryBot, antibot: carryAntibot } satisfies CabModel<CarryState>,
   },
   {
     top: "bitrain",
     file: "bitrain/bitrain.v",
-    regs: ["H", "Lo", "P", "l", "s", "k", "d", "f"],
+    regs: ["H", "Lo", "P", "l", "s", "k", "o", "d", "f"],
     budget: { nand: 450, latch: 110 },
     model: { zero: bitrainZero, step: bitrainStep, regs: bitrainRegs, bot: bitrainBot, antibot: bitrainAntibot } satisfies CabModel<BitRainState>,
   },
@@ -238,12 +238,12 @@ export function cabStreams(cab: Cabinet, count: number, ticks: number, seed: num
   return streams;
 }
 
-/** Coverage of a model trace: highest score, whether OVER was reached, ticks spent over, resets, sfx codes seen. */
+/** Coverage of a model trace (tick 0, the power-on view, is skipped): highest score, whether OVER was reached, ticks spent over, resets, sfx codes seen. */
 export function coverage(trace: RtlTrace, stream: RtlStream) {
   let maxScore = 0n;
   let overTicks = 0;
   const sfx = new Set<string>();
-  for (const o of trace.outputs) {
+  for (const o of trace.outputs.slice(1)) {
     if (o.score! > maxScore) maxScore = o.score!;
     if (o.over) overTicks++;
     sfx.add(String(o.sfx));
