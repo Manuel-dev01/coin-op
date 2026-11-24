@@ -26,7 +26,11 @@
   },
   "tickHz": 6,
   "maxTicks": 270,
-  "onchain": null,
+  "onchain": {
+    "processor": "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E",
+    "circuitId": "4",
+    "tx": "0x526008c9bef8a30f47a69760607f9463a498d698af48763b671d0aef3a2f361d"
+  },
   "source": "circuits/bitrain/bitrain.v",
   "nIn": 21,
   "nOut": 86,

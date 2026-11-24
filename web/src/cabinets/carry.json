@@ -22,7 +22,11 @@
   },
   "tickHz": 6,
   "maxTicks": 270,
-  "onchain": null,
+  "onchain": {
+    "processor": "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E",
+    "circuitId": "3",
+    "tx": "0x00ea35afba58e7c51063d686539a314825ba741f6fbbf02512ea53e1fd1ecfd7"
+  },
   "source": "circuits/carry/carry.v",
   "nIn": 21,
   "nOut": 86,

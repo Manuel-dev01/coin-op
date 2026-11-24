@@ -54,6 +54,8 @@ export const CONTRACTS: ContractEntry[] = [
 export const CIRCUITS: CircuitEntry[] = [
   { id: 1, name: "counter4", cells: { nand: 30, latch: 4 }, tx: "0x971905c0097dd003ea9b1fe10659a94a954161dbb6a8c607b861a1da1b10f87d", block: 76590429, gas: 345265 },
   { id: 2, name: "lfsr16", cells: { nand: 108, latch: 16 }, tx: "0xf81d12107180d6e7dae9a68abb8c9bbb3fa939d9dfac54c7fea8bb723018eeaf", block: 76590433, gas: 552980 },
+  { id: 3, name: "CARRY", cells: { nand: 250, latch: 27 }, tx: "0x00ea35afba58e7c51063d686539a314825ba741f6fbbf02512ea53e1fd1ecfd7", block: 76785164, gas: 974534 },
+  { id: 4, name: "BIT RAIN", cells: { nand: 449, latch: 70 }, tx: "0x526008c9bef8a30f47a69760607f9463a498d698af48763b671d0aef3a2f361d", block: 76785167, gas: 1608519 },
 ];
 
 export const SETUP_TXS: TxEntry[] = [

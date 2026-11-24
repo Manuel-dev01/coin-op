@@ -5,6 +5,7 @@ const root = new URL("../../", import.meta.url);
 const metas = [
   {
     fixture: "cab-bitrain",
+    chain: { circuitId: "4", tx: "0x526008c9bef8a30f47a69760607f9463a498d698af48763b671d0aef3a2f361d" },
     id: "bit-rain",
     name: { en: "BIT RAIN", zh: "比特雨" },
     blurb: {
@@ -16,6 +17,7 @@ const metas = [
   },
   {
     fixture: "cab-carry",
+    chain: { circuitId: "3", tx: "0x00ea35afba58e7c51063d686539a314825ba741f6fbbf02512ea53e1fd1ecfd7" },
     id: "carry",
     name: { en: "CARRY", zh: "进位" },
     blurb: {
@@ -27,13 +29,13 @@ const metas = [
   },
 ];
 
-for (const { fixture, ...meta } of metas) {
+for (const { fixture, chain, ...meta } of metas) {
   const f = JSON.parse(readFileSync(new URL(`contracts/test/fixtures/${fixture}.json`, root), "utf8"));
   const def = {
     ...meta,
     tickHz: 6,
     maxTicks: 270,
-    onchain: null, // not taped out yet
+    onchain: { processor: "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E", ...chain },
     source: f.source,
     nIn: f.nIn,
     nOut: f.nOut,

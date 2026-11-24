@@ -1,0 +1,31 @@
+{
+  "processor": "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E",
+  "block": "76785211",
+  "at": "2026-11-24T21:07:49.103Z",
+  "results": [
+    {
+      "name": "carry",
+      "id": "3",
+      "owner": "0xc3fa98E6e276f840B636fB2D979d2a3F37585938",
+      "gates": 277,
+      "netlistOk": true,
+      "infoOk": true,
+      "rows": 40,
+      "rowsOk": 40,
+      "ticks": 60,
+      "ticksOk": 60
+    },
+    {
+      "name": "bitrain",
+      "id": "4",
+      "owner": "0xc3fa98E6e276f840B636fB2D979d2a3F37585938",
+      "gates": 519,
+      "netlistOk": true,
+      "infoOk": true,
+      "rows": 40,
+      "rowsOk": 40,
+      "ticks": 60,
+      "ticksOk": 60
+    }
+  ]
+}
