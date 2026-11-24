@@ -9,9 +9,9 @@
     "zh": "脉冲到达有标记的角落门时按 A。得分越高，时机越短。"
   },
   "palette": {
-    "on": "#140b03",
-    "off": "#ffb13d",
-    "glow": "#ffb13d",
+    "on": "#06090a",
+    "off": "#73d7f0",
+    "glow": "#73d7f0",
     "invert": true
   },
   "controls": {

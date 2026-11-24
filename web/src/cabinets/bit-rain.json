@@ -9,9 +9,9 @@
     "zh": "接住单个比特，躲开成对的故障块。得分越高，速度越快。"
   },
   "palette": {
-    "on": "#071019",
-    "off": "#4fd8ff",
-    "glow": "#4fd8ff",
+    "on": "#0b0907",
+    "off": "#ffb547",
+    "glow": "#ffb547",
     "invert": true
   },
   "controls": {

@@ -12,7 +12,7 @@ const metas = [
       en: "Catch single bits, dodge the glitch pairs. It speeds up as you score.",
       zh: "接住单个比特，躲开成对的故障块。得分越高，速度越快。",
     },
-    palette: { on: "#071019", off: "#4fd8ff", glow: "#4fd8ff", invert: true },
+    palette: { on: "#0b0907", off: "#ffb547", glow: "#ffb547", invert: true },
     controls: { left: { en: "Move left", zh: "左移" }, right: { en: "Move right", zh: "右移" } },
   },
   {
@@ -24,7 +24,7 @@ const metas = [
       en: "Press A when the pulse reaches the marked corner gate. The window shrinks as you score.",
       zh: "脉冲到达有标记的角落门时按 A。得分越高，时机越短。",
     },
-    palette: { on: "#140b03", off: "#ffb13d", glow: "#ffb13d", invert: true },
+    palette: { on: "#06090a", off: "#73d7f0", glow: "#73d7f0", invert: true },
     controls: { a: { en: "Carry", zh: "进位" } },
   },
 ];
