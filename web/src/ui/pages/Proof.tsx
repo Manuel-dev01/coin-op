@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CHAIN, CIRCUITS, CONTRACTS, PROCESSOR, SETUP_TXS, VERIFY_TARGET } from "../../config/deployments";
+import { CHAIN, CIRCUITS, CONTRACTS, DEPLOYMENT, PROCESSOR, SETUP_TXS, VERIFY_TARGET } from "../../config/deployments";
 import type { VerifyReport } from "../../engine/verify";
 import { pick, useI18n } from "../../lib/i18n";
 import { AddrLink, TxLink } from "../components/Bits";
@@ -49,6 +49,17 @@ export function Proof() {
       <p className="small dim">processor <AddrLink addr={PROCESSOR} full /></p>
 
       <VerifyPanel />
+
+      <h2>{t("proof.arcade")}</h2>
+      {DEPLOYMENT.hub && DEPLOYMENT.engine && DEPLOYMENT.verifier ? (
+        <div className="card" style={{ gap: 0 }}>
+          {([["TournamentHub", DEPLOYMENT.hub], ["CabinetEngine", DEPLOYMENT.engine], ["ReplayVerifier", DEPLOYMENT.verifier]] as const).map(([k, a]) => (
+            <div className="kvrow" key={k}><span className="label">{k}</span><AddrLink addr={a} /></div>
+          ))}
+        </div>
+      ) : (
+        <p className="dim">{t("t.notLiveBody")}</p>
+      )}
 
       <h2>{t("proof.setup")}</h2>
       <div className="table-wrap">

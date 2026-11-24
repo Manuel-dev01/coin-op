@@ -1,0 +1,3 @@
+# simulated or rehearsal output; 196.json (from a real broadcast) is committed
+*.dry-run.json
+rehearsal*.json

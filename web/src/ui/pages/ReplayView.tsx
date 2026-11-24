@@ -6,7 +6,7 @@ import { useReplayPlayer } from "../../lib/hooks";
 import { pick, useI18n } from "../../lib/i18n";
 import { href } from "../../lib/router";
 import { cabinets } from "../../cabinets";
-import { DemoBadge } from "../components/Bits";
+import { DemoBadge, phosphor } from "../components/Bits";
 import { DieShot } from "../components/DieShot";
 import { FrameScreen } from "../components/FrameScreen";
 
@@ -57,23 +57,24 @@ function ReplayPlayer({ def, replay }: { def: CabinetDef; replay: Replay }) {
   return (
     <>
       <div className="row">
-        <h1 style={{ margin: 0 }}>{t("replay.title")}</h1>
-        <span>{pick(lang, def.name)}</span>
+        <h1 className="marquee">{pick(lang, def.name)}</h1>
+        <span className="dim">{t("replay.title")}</span>
         <DemoBadge def={def} />
       </div>
       <p className="small dim">
         {t("replay.seed", { seed: replay.seed })} · {t("replay.score", { score: p.run.score })}
       </p>
-      <div className="replay-layout">
+      <div className="replay-layout" style={phosphor(def)}>
         <div className="player">
           <div className="hud">
-            <span>{t("cab.score")} <b>{out.score}</b></span>
-            <span>{t("cab.lives")} <b>{"♥".repeat(out.lives) || "0"}</b></span>
+            <span><span className="label">{t("cab.score")}</span><span className="pixel">{String(out.score).padStart(3, "0")}</span></span>
+            <span><span className="label">{t("cab.lives")}</span><span className="lives" aria-label={String(out.lives)}>{"■".repeat(out.lives) + "□".repeat(Math.max(0, 3 - out.lives))}</span></span>
             <span>{out.over ? t("cab.over") : ""}</span>
           </div>
           <FrameScreen def={def} frame={out.frame} />
           <input
             className="scrub"
+            aria-label={t("cab.tick")}
             type="range"
             min={0}
             max={p.last}

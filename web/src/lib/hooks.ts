@@ -8,11 +8,19 @@ import { startLoop } from "../engine/loop";
 import type { Replay } from "../engine/replay";
 
 /** One PlaySession per (cabinet, seed); keyboard bound while mounted. */
-export function usePlaySession(def: CabinetDef, seed: number) {
+export function usePlaySession(def: CabinetDef, seed: number, onOver?: (s: Snapshot) => void) {
   const session = useMemo(() => new PlaySession(def, circuitFor(def), seed), [def]);
   const [snap, setSnap] = useState<Snapshot>(() => session.snapshot());
+  const over = useRef(onOver);
+  over.current = onOver;
   useEffect(() => {
-    const off = session.subscribe(setSnap);
+    setSnap(session.snapshot());
+    let phase = session.snapshot().phase;
+    const off = session.subscribe((s) => {
+      setSnap(s);
+      if (s.phase === "over" && phase !== "over") over.current?.(s); // exactly once per finished round
+      phase = s.phase;
+    });
     const unbind = bindKeyboard(session.latch);
     const unlock = () => session.sfx.unlock();
     window.addEventListener("keydown", unlock);

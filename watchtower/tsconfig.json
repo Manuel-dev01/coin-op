@@ -1,1 +1,20 @@
-{ "extends": "../tsconfig.base.json", "compilerOptions": { "outDir": "dist", "rootDir": "src" }, "include": ["src"] }
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@coin-op/sim": ["../sim/src/index.ts"],
+      "@coin-op/engine/*": ["../web/src/engine/*"]
+    }
+  },
+  "include": ["src", "test", "scripts", "*.config.ts"]
+}

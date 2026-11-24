@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Script, console} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {ITapeOutFactory} from "../src/interfaces/ITapeOutFactory.sol";
 import {IOpener} from "../src/interfaces/IOpener.sol";
 import {IDeWebHub} from "../src/interfaces/IDeWebHub.sol";
@@ -10,13 +11,15 @@ import {ReplayVerifier} from "../src/ReplayVerifier.sol";
 import {CabinetEngine} from "../src/CabinetEngine.sol";
 import {TournamentHub} from "../src/TournamentHub.sol";
 
+/// SUPERSEDED by script/CoinOp.s.sol (staged, guarded; docs/DEPLOY.md). Kept as a one-command simulation; it refuses to
+/// broadcast.
+///
 /// Deploys ReplayVerifier, CabinetEngine and TournamentHub and wires engine.setHub (one-shot).
 /// This script never reads a private key: the signer comes from the CLI (--account / --ledger / --sender).
 ///
 /// Dry run (simulation only, nothing sent):
 ///   ADMIN=0x... PLATFORM=0x... forge script script/DeployCoinOp.s.sol --fork-url https://rpc.xlayer.tech \
 ///     --sender 0xc3fa98E6e276f840B636fB2D979d2a3F37585938
-/// Mainnet: needs explicit user approval first (CLAUDE.md rule 4); add --broadcast and a signer.
 contract DeployCoinOp is Script {
     address constant FACTORY = 0x1f09DAeFA827f02CBb40967cc91b259763760761;
     address constant OPENER = 0x536adD8F30f03b69f6fbF29d425A816A0dC50106;
@@ -27,6 +30,7 @@ contract DeployCoinOp is Script {
 
     function run() external returns (ReplayVerifier verifier, CabinetEngine engine, TournamentHub hub) {
         require(block.chainid == 196, "X Layer only");
+        require(!vm.isContext(VmSafe.ForgeContext.ScriptBroadcast), "use script/CoinOp.s.sol");
         address admin = vm.envAddress("ADMIN");
         address platform = vm.envAddress("PLATFORM");
 

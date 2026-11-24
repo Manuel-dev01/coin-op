@@ -34,7 +34,7 @@ export function TouchControls({ latch, def, onGesture }: { latch: InputLatch; de
       <div key={p.b}>
         <button
           type="button"
-          className={"pad" + (held & (1 << i) ? " held" : "")}
+          className={"pad" + (i > 1 ? " round" : "") + (!label ? " unused" : p.b === "A" ? " lead" : "") + (held & (1 << i) ? " held" : "")}
           aria-label={p.b}
           onPointerDown={down(i, p.b)}
           onPointerUp={up(i, p.b)}

@@ -2,20 +2,17 @@
  * EN/中文 dictionary. `en` defines the key set; `zh` must have exactly the same keys (enforced by the type and
  * by test/i18n.test.ts). Use {name} placeholders for interpolation.
  */
-import { createContext, createElement, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { arenaEn, arenaZh } from "./i18n.arena";
+import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 export type Lang = "en" | "zh";
 
 const en = {
-  "app.name": "COIN-OP",
-  "app.tagline": "An arcade where every machine is a chip on X Layer.",
-  "nav.lobby": "Lobby",
+  ...arenaEn,
   "nav.replay": "Replay",
   "nav.proof": "Proof",
   "nav.about": "About",
   "lang.toggle": "中文",
-  "wallet.connect": "Connect OKX Wallet",
-  "wallet.soon": "coming soon",
   "badge.demo": "DEMO",
   "badge.mock": "MOCK",
   "badge.onchain": "on chain",
@@ -27,18 +24,16 @@ const en = {
   "lobby.tick": "{hz} Hz · {secs} s rounds",
   "lobby.empty": "No cabinets loaded.",
   "lobby.errors": "Cabinet files that failed validation:",
-  "lobby.tournaments": "Tournaments",
-  "lobby.noTournaments": "No tournaments are live yet. They open once the contracts are on mainnet.",
-  "lobby.demoNote": "The launch cabinets (BIT RAIN, CARRY) are still being built. The DEMO cabinet below is a test circuit that runs on the real simulator.",
+  "lobby.demoNote": "The DEMO cabinet is a test circuit, not a launch game. It is not on chain.",
 
   "cab.notFound": "Cabinet not found: {id}",
   "cab.score": "Score",
   "cab.lives": "Lives",
   "cab.tick": "Tick",
+  "cab.time": "Time",
   "cab.seed": "Seed",
   "cab.over": "GAME OVER",
   "cab.timeUp": "TIME UP",
-  "cab.ready": "READY",
   "cab.start": "Start",
   "cab.restart": "Play again",
   "cab.newSeed": "New seed",
@@ -52,7 +47,6 @@ const en = {
   "cab.watch": "Watch replay + die shot",
   "cab.copy": "Copy share link",
   "cab.copied": "Copied",
-  "cab.finalScore": "Final score {score}",
   "cab.demoWarn": "DEMO cabinet: a test circuit, not a launch game. Scores here are not eligible for anything.",
 
   "replay.title": "Replay viewer",
@@ -78,12 +72,12 @@ const en = {
   "proof.contracts": "Contracts",
   "proof.circuits": "Circuits on the COIN-OP processor",
   "proof.setup": "Setup transactions",
-  "proof.addr": "Address",
   "proof.tx": "Tx",
   "proof.block": "Block",
   "proof.gas": "Gas",
   "proof.cells": "Cells",
   "proof.explorerNote": "Links open the OKX X Layer explorer.",
+  "proof.arcade": "Tournament contracts",
   "proof.verifyTitle": "Verify it yourself",
   "proof.verifyIntro": "Your browser reads circuit #{id} from the processor over {rpc} (read-only eth_call, no wallet), rebuilds it in the local simulator, then runs {n} step() calls with random inputs on chain and locally and compares them bit for bit.",
   "proof.verifyRun": "Run verification",
@@ -104,23 +98,19 @@ const en = {
   "about.title": "About COIN-OP",
   "about.p1": "Each COIN-OP cabinet's complete game logic is a sequential circuit of NAND gates and LATCH cells, taped out on the COIN-OP processor with TapeOut on X Layer.",
   "about.p2": "You play in the browser on a bit-exact simulator of that circuit. A run is just a seed and 4 button bits per tick, about 135 bytes for a 45-second round.",
-  "about.p3": "Winning runs are re-executed with the processor's own step() before any payout. Prize money sits in each cabinet's ERC-6551 coin box, which only the engine contract can move.",
+  "about.p3": "Anyone can re-execute a claimed run with the processor's own step(), and a claim that fails a challenge cannot be paid. Prize money sits in each cabinet's ERC-6551 coin box, which only the engine contract can move.",
   "about.p4": "Risk: TapeOut contracts are unaudited. Prize pools are kept small.",
-  "about.status": "Status: the processor and two test circuits are live on mainnet. Cabinets, tournaments and payouts are in development; nothing on this site pays out yet.",
+  "about.status": "Status: the processor, two test circuits and the cabinets CARRY and BIT RAIN are on mainnet. The tournament contracts are not deployed yet, so nothing on this site pays out yet.",
 } as const;
 
 export type MsgKey = keyof typeof en;
 
 const zh: Record<MsgKey, string> = {
-  "app.name": "COIN-OP",
-  "app.tagline": "每台机台都是 X Layer 上的一块芯片的街机厅。",
-  "nav.lobby": "大厅",
+  ...arenaZh,
   "nav.replay": "回放",
   "nav.proof": "证明",
   "nav.about": "关于",
   "lang.toggle": "EN",
-  "wallet.connect": "连接 OKX 钱包",
-  "wallet.soon": "即将推出",
   "badge.demo": "演示",
   "badge.mock": "MOCK",
   "badge.onchain": "已上链",
@@ -132,18 +122,16 @@ const zh: Record<MsgKey, string> = {
   "lobby.tick": "{hz} Hz · 每局 {secs} 秒",
   "lobby.empty": "没有加载任何机台。",
   "lobby.errors": "以下机台文件未通过校验：",
-  "lobby.tournaments": "锦标赛",
-  "lobby.noTournaments": "目前还没有进行中的锦标赛。合约部署到主网后开放。",
-  "lobby.demoNote": "正式机台（BIT RAIN、CARRY）仍在开发中。下方的演示机台是一个运行在真实模拟器上的测试电路。",
+  "lobby.demoNote": "演示机台是测试电路，不是正式游戏，也没有上链。",
 
   "cab.notFound": "找不到机台：{id}",
   "cab.score": "得分",
   "cab.lives": "生命",
   "cab.tick": "节拍",
+  "cab.time": "时间",
   "cab.seed": "种子",
   "cab.over": "游戏结束",
   "cab.timeUp": "时间到",
-  "cab.ready": "准备",
   "cab.start": "开始",
   "cab.restart": "再玩一次",
   "cab.newSeed": "新种子",
@@ -157,7 +145,6 @@ const zh: Record<MsgKey, string> = {
   "cab.watch": "观看回放与芯片图",
   "cab.copy": "复制分享链接",
   "cab.copied": "已复制",
-  "cab.finalScore": "最终得分 {score}",
   "cab.demoWarn": "演示机台：这是测试电路，不是正式游戏。此处得分不参与任何奖励。",
 
   "replay.title": "回放查看器",
@@ -183,12 +170,12 @@ const zh: Record<MsgKey, string> = {
   "proof.contracts": "合约",
   "proof.circuits": "COIN-OP 处理器上的电路",
   "proof.setup": "部署交易",
-  "proof.addr": "地址",
   "proof.tx": "交易",
   "proof.block": "区块",
   "proof.gas": "Gas",
   "proof.cells": "单元",
   "proof.explorerNote": "链接打开 OKX X Layer 浏览器。",
+  "proof.arcade": "比赛合约",
   "proof.verifyTitle": "自己验证",
   "proof.verifyIntro": "你的浏览器通过 {rpc} 从处理器读取电路 #{id}（只读 eth_call，无需钱包），在本地模拟器中重建，然后用随机输入在链上和本地各执行 {n} 次 step() 并逐位比较。",
   "proof.verifyRun": "开始验证",
@@ -209,9 +196,9 @@ const zh: Record<MsgKey, string> = {
   "about.title": "关于 COIN-OP",
   "about.p1": "每台 COIN-OP 机台的全部游戏逻辑都是由 NAND 门和 LATCH 单元组成的时序电路，通过 TapeOut 流片到 X Layer 上的 COIN-OP 处理器。",
   "about.p2": "你在浏览器中的逐位精确模拟器上游玩。一局游戏的记录只有一个种子和每个节拍 4 个按键位，45 秒一局约 135 字节。",
-  "about.p3": "获胜记录在派奖前会用处理器自身的 step() 重新执行。奖金存放在每台机台的 ERC-6551 投币箱中，只有引擎合约能够转出。",
+  "about.p3": "任何人都可以用处理器自身的 step() 重新执行某个成绩，未通过质疑的成绩不会获得付款。奖金存放在每台机台的 ERC-6551 投币箱中，只有引擎合约能够转出。",
   "about.p4": "风险提示：TapeOut 合约未经审计。奖池规模保持较小。",
-  "about.status": "现状：处理器和两个测试电路已在主网上线。机台、锦标赛和派奖仍在开发中；本网站目前不进行任何派奖。",
+  "about.status": "现状：处理器、两个测试电路以及机台 CARRY 和 BIT RAIN 已在主网上线。比赛合约尚未部署，本网站目前不进行任何派奖。",
 };
 
 export const DICT: Record<Lang, Record<MsgKey, string>> = { en, zh };
@@ -238,6 +225,9 @@ const I18nCtx = createContext<Ctx | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
+  useEffect(() => {
+    document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  }, [lang]);
   const setLang = useCallback((l: Lang) => {
     setLangState(l);
     try {
@@ -245,7 +235,6 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    document.documentElement.lang = l === "zh" ? "zh-CN" : "en";
   }, []);
   const value = useMemo<Ctx>(() => ({ lang, setLang, t: (k, v) => translate(lang, k, v) }), [lang, setLang]);
   return createElement(I18nCtx.Provider, { value }, children);

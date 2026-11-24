@@ -1,11 +1,22 @@
 {
   "name": "@coin-op/watchtower",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p .",
+    "build": "tsc -p . --noEmit",
     "typecheck": "tsc -p . --noEmit",
-    "test": "echo \"no tests yet\""
+    "coinop": "tsx --tsconfig tsconfig.json src/cli.ts",
+    "test": "vitest run",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts",
+    "test:mutants": "tsx --tsconfig tsconfig.json scripts/mutants.ts"
+  },
+  "dependencies": {
+    "tsx": "4.23.15",
+    "viem": "2.57.20"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "vitest": "2.1.9"
   }
 }

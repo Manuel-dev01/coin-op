@@ -68,3 +68,13 @@ export const SETUP_TXS: TxEntry[] = [
 
 /** Circuit the live-verify panel checks on the Proof page. */
 export const VERIFY_TARGET = { processor: PROCESSOR, circuitId: 1n, steps: 8 } as const;
+
+/**
+ * COIN-OP's own contracts. null = not deployed on mainnet yet: while `hub` or `engine` is null the app says that
+ * tournaments are not live. Fill all three in after the mainnet deployment (docs/CONTRACTS.md §9).
+ */
+export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | null } = {
+  hub: null,
+  engine: null,
+  verifier: null,
+};
