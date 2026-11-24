@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-24T07:56:42.068Z",
+  "streams": 1000,
+  "ticks": 270,
+  "rtlStreams": 400,
+  "jobs": 2,
+  "seed": 1,
+  "cabinets": {
+    "bitrain": {
+      "source": "circuits/bitrain/bitrain.v",
+      "nand": 449,
+      "latch": 70,
+      "gates": 519,
+      "bytes": 3423,
+      "budget": {
+        "nand": 450,
+        "latch": 110
+      },
+      "model": {
+        "streams": 1000,
+        "ticksCompared": 270000,
+        "mismatches": 0,
+        "firstMismatches": [],
+        "seconds": 22.671
+      },
+      "rtl": {
+        "streams": 400,
+        "ticksCompared": 108000,
+        "vsNetlistMismatches": 0,
+        "vsModelMismatches": 0,
+        "firstMismatches": [],
+        "seconds": 2349.642,
+        "jobs": 2
+      },
+      "coverage": {
+        "byKind": {
+          "random": {
+            "streams": 200,
+            "maxScore": 7,
+            "reachedOver": 132,
+            "withMidRoundReset": 80
+          },
+          "sparse": {
+            "streams": 200,
+            "maxScore": 9,
+            "reachedOver": 118,
+            "withMidRoundReset": 88
+          },
+          "bot": {
+            "streams": 200,
+            "maxScore": 37,
+            "reachedOver": 152,
+            "withMidRoundReset": 0
+          },
+          "bot+resets": {
+            "streams": 200,
+            "maxScore": 33,
+            "reachedOver": 31,
+            "withMidRoundReset": 185
+          },
+          "antibot": {
+            "streams": 200,
+            "maxScore": 5,
+            "reachedOver": 200,
+            "withMidRoundReset": 0
+          }
+        },
+        "sfxCodes": [
+          "0",
+          "1",
+          "2"
+        ]
+      }
+    }
+  }
+}

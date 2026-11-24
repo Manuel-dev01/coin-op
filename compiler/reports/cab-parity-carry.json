@@ -1,0 +1,76 @@
+{
+  "date": "2026-11-24T07:56:42.067Z",
+  "streams": 1000,
+  "ticks": 270,
+  "rtlStreams": 1000,
+  "jobs": 2,
+  "seed": 1,
+  "cabinets": {
+    "carry": {
+      "source": "circuits/carry/carry.v",
+      "nand": 250,
+      "latch": 27,
+      "gates": 277,
+      "bytes": 1858,
+      "budget": {
+        "nand": 250,
+        "latch": 50
+      },
+      "model": {
+        "streams": 1000,
+        "ticksCompared": 270000,
+        "mismatches": 0,
+        "firstMismatches": [],
+        "seconds": 9.64
+      },
+      "rtl": {
+        "streams": 1000,
+        "ticksCompared": 270000,
+        "vsNetlistMismatches": 0,
+        "vsModelMismatches": 0,
+        "firstMismatches": [],
+        "seconds": 2078.97,
+        "jobs": 2
+      },
+      "coverage": {
+        "byKind": {
+          "random": {
+            "streams": 200,
+            "maxScore": 3,
+            "reachedOver": 193,
+            "withMidRoundReset": 79
+          },
+          "sparse": {
+            "streams": 200,
+            "maxScore": 4,
+            "reachedOver": 182,
+            "withMidRoundReset": 88
+          },
+          "bot": {
+            "streams": 200,
+            "maxScore": 28,
+            "reachedOver": 125,
+            "withMidRoundReset": 0
+          },
+          "bot+resets": {
+            "streams": 200,
+            "maxScore": 27,
+            "reachedOver": 128,
+            "withMidRoundReset": 183
+          },
+          "antibot": {
+            "streams": 200,
+            "maxScore": 2,
+            "reachedOver": 200,
+            "withMidRoundReset": 0
+          }
+        },
+        "sfxCodes": [
+          "0",
+          "1",
+          "2"
+        ]
+      }
+    }
+  }
+}
