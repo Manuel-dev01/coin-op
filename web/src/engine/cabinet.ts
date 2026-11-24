@@ -15,7 +15,7 @@ export type CabinetDef = {
   nOut: number;
   tickHz: number;
   maxTicks: number;
-  palette: { on: string; off: string; glow: string };
+  palette: { on: string; off: string; glow: string; /** reverse-video chip: objects are the unlit cells */ invert?: boolean };
   controls: Partial<Record<"left" | "right" | "a" | "b", I18nText>>;
   /** Where the chip is taped out, once it is. null/absent = not on chain yet. */
   onchain?: { processor: `0x${string}`; circuitId: string; tx?: `0x${string}` } | null;
