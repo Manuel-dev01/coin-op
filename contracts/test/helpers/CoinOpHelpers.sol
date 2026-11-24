@@ -138,11 +138,57 @@ abstract contract CoinOpHelpers is Test {
         return k.state;
     }
 
-    function _claim(uint256 tid, address player, Run memory run) internal returns (uint256 id) {
-        uint96 bond = hub.tournament(tid).bond;
+    struct Queued {
+        address player;
+        Run run;
+        uint256 id;
+    }
+
+    mapping(uint256 => Queued[]) private _queue;
+    mapping(uint256 => uint256) private _revealedUpTo;
+
+    function _salt(uint256 tid, address player) internal pure returns (bytes32) {
+        return keccak256(abi.encode("test salt", tid, player));
+    }
+
+    function _reveal(uint256 tid, address player, Run memory run) internal pure returns (TournamentHub.Reveal memory) {
+        return TournamentHub.Reveal({
+            score: run.score,
+            nTicks: run.nTicks,
+            salt: _salt(tid, player),
+            inputsPacked: run.inputs,
+            checkpoints: run.checkpoints
+        });
+    }
+
+    function _commit(uint256 tid, address player, Run memory run) internal {
+        uint96 bond = hub.commitmentOf(tid, player).hash == 0 ? hub.tournament(tid).bond : 0;
+        bytes32 h = hub.hashRun(tid, player, _reveal(tid, player, run));
         vm.deal(player, player.balance + bond);
         vm.prank(player);
-        id = hub.claim{value: bond}(tid, run.score, run.nTicks, run.inputs, run.checkpoints);
+        hub.commit{value: bond}(tid, h);
+    }
+
+    /// @notice Commit now and queue the reveal. Returns the claimId the run will get when `_revealAll(tid)` is called
+    ///         (asserted there). Reveals happen in queue order after the tournament's end.
+    function _claim(uint256 tid, address player, Run memory run) internal returns (uint256 id) {
+        _commit(tid, player, run);
+        id = hub.claimCount() + _queue[tid].length - _revealedUpTo[tid] + 1;
+        _queue[tid].push();
+        Queued storage q = _queue[tid][_queue[tid].length - 1];
+        q.player = player;
+        q.run = run;
+        q.id = id;
+    }
+
+    function _revealAll(uint256 tid) internal {
+        uint256 end = hub.tournament(tid).end;
+        if (block.timestamp <= end) vm.warp(end + 1);
+        Queued[] storage qs = _queue[tid];
+        for (; _revealedUpTo[tid] < qs.length; _revealedUpTo[tid]++) {
+            Queued memory q = qs[_revealedUpTo[tid]];
+            assertEq(hub.reveal(tid, q.player, _reveal(tid, q.player, q.run)), q.id, "predicted claimId");
+        }
     }
 
     function _prizes1(uint16 a) internal pure returns (uint16[] memory p) {

@@ -12,11 +12,11 @@ import {CabinetEngine} from "./CabinetEngine.sol";
 /// @notice Life cycle of a tournament:
 ///         1. `createTournament`: the sponsor deposits the pool straight into the cabinet's container (coin box).
 ///         2. `open` (anyone, once `start` is reached; `enter` also does it): the seed is fixed from a blockhash.
-///         3. `enter`: one entry per wallet. `claim`: an entrant posts (score, nTicks, replay, checkpoints) + bond.
-///            A later claim by the same player supersedes the earlier one.
-///         4. `challenge` (anyone, until end + CHALLENGE_WINDOW): one chunk is re-run with the processor's `step()`
+///         3. `enter`: one entry per wallet. `commit` (until `end`): an entrant posts a hash of the run + bond, so no
+///            replay is public while anyone can still play. `reveal` (after `end`, for revealWindow): the run itself.
+///         4. `challenge` (anyone, from the reveal until end + revealWindow + CHALLENGE_WINDOW): one chunk is re-run with the processor's `step()`
 ///            through ReplayVerifier. A fraud proof invalidates the claim and credits its bond to the challenger.
-///         5. `finalize` (anyone, after end + CHALLENGE_WINDOW, once): ranks the surviving claims and pays, from the
+///         5. `finalize` (anyone, after end + revealWindow + CHALLENGE_WINDOW, once): ranks the surviving claims and pays, from the
 ///            container: prizes to the top K, the creator and platform splits, and the unawarded rest back to the
 ///            sponsor. A tournament can never pay more than its own pool, whatever else the container holds.
 ///
@@ -28,14 +28,15 @@ contract TournamentHub is ReentrancyGuard {
     uint256 public constant BPS = 10_000;
     uint256 public constant CHALLENGE_WINDOW = 30 minutes;
     uint256 public constant MAX_WINNERS = 10;
-    uint256 public constant MAX_CLAIMS = 5000; // per tournament, incl. superseded ones; bounds finalize's scan
+    uint256 public constant MAX_CLAIMS = 5000; // committers per tournament; bounds finalize's scan
+    uint256 public constant MIN_REVEAL_WINDOW = 10 minutes;
+    uint256 public constant MAX_REVEAL_WINDOW = 2 days;
     uint256 public constant MAX_DURATION = 30 days;
     uint256 public constant CONFIG_DELAY = 1 days;
 
     enum ClaimStatus {
         None,
-        Pending, // live; counts at finalize unless invalidated
-        Superseded, // replaced by a newer claim of the same player
+        Pending, // revealed; counts at finalize unless invalidated
         Invalid // a challenge proved fraud
     }
 
@@ -53,7 +54,8 @@ contract TournamentHub is ReentrancyGuard {
         uint256 entryFee; // must be 0 in v0 (sponsor-funded only; paid pools are stretch work)
         uint64 start;
         uint64 end;
-        uint96 bond; // OKB per claim, may be 0
+        uint32 revealWindow; // seconds after `end` in which commitments can be revealed
+        uint96 bond; // OKB per player, may be 0
         bool perPlayerSeed; // false: one seed for everyone (SPEC §4); true: seed also bound to the player
         uint16 creatorBps;
         uint16 platformBps;
@@ -70,6 +72,7 @@ contract TournamentHub is ReentrancyGuard {
         uint256 paidOut;
         uint64 start;
         uint64 end;
+        uint32 revealWindow;
         uint96 bond;
         bool perPlayerSeed;
         bool seeded;
@@ -87,8 +90,24 @@ contract TournamentHub is ReentrancyGuard {
         uint32 nTicks;
         ClaimStatus status;
         uint64 blockNumber; // where the Claimed event (with the replay) is
+        uint32 commitSeq; // order of the player's final commit; breaks ties
         uint96 bond;
         bytes32 commitment; // keccak256(abi.encode(inputsPacked, checkpoints))
+    }
+
+    struct Commitment {
+        bytes32 hash;
+        uint96 bond; // moves to the claim on reveal
+        uint32 seq;
+        bool revealed;
+    }
+
+    struct Reveal {
+        uint16 score;
+        uint32 nTicks;
+        bytes32 salt;
+        bytes inputsPacked;
+        bytes32[] checkpoints;
     }
 
     struct Leg {
@@ -120,7 +139,9 @@ contract TournamentHub is ReentrancyGuard {
     mapping(uint256 => mapping(address => bool)) public entered;
     mapping(uint256 => uint256[]) internal _claimIds;
     mapping(uint256 => mapping(address => uint256)) public currentClaimOf;
-    mapping(uint256 => mapping(bytes32 => bool)) public replaySeen; // tid => commitment => used
+    mapping(uint256 => mapping(address => Commitment)) internal _commits;
+    mapping(uint256 => uint256) public commitCountOf; // tid => players with a commitment
+    mapping(uint256 => uint32) public commitSeqOf; // tid => last commit sequence number
     mapping(uint256 => Leg[]) internal _legs;
 
     uint256 public claimCount;
@@ -129,7 +150,7 @@ contract TournamentHub is ReentrancyGuard {
     mapping(uint256 => mapping(address => uint256)) public committed; // cabinetId => token => unpaid pool total
     mapping(address => uint256) public credit; // OKB bonds owed (pull)
     uint256 public totalCredit;
-    uint256 public totalBondsHeld; // bonds of Pending claims
+    uint256 public totalBondsHeld; // bonds of unrevealed commitments and Pending claims
 
     // ---- events (the proof page and watchtower index these; see also the view getters) ----
     event TournamentCreated(
@@ -144,6 +165,7 @@ contract TournamentHub is ReentrancyGuard {
     );
     event TournamentRules(
         uint256 indexed tid,
+        uint32 revealWindow,
         uint96 bond,
         bool perPlayerSeed,
         uint16 creatorBps,
@@ -154,6 +176,7 @@ contract TournamentHub is ReentrancyGuard {
     );
     event TournamentOpened(uint256 indexed tid, bytes32 tournamentSeed, uint16 sharedSeed, uint256 blockNumber);
     event Entered(uint256 indexed tid, address indexed player, uint256 index);
+    event Committed(uint256 indexed tid, address indexed player, bytes32 commitHash, uint32 seq);
     event Claimed(
         uint256 indexed tid,
         uint256 indexed claimId,
@@ -164,7 +187,6 @@ contract TournamentHub is ReentrancyGuard {
         bytes inputsPacked,
         bytes32[] checkpoints
     );
-    event ClaimSuperseded(uint256 indexed tid, uint256 indexed oldClaimId, uint256 indexed newClaimId);
     event Challenged(
         uint256 indexed tid,
         uint256 indexed claimId,
@@ -203,7 +225,8 @@ contract TournamentHub is ReentrancyGuard {
     error NotEntered();
     error BadBond();
     error BadClaim();
-    error DuplicateReplay();
+    error BadReveal();
+    error AlreadyRevealed();
     error TooManyClaims();
     error NotPending();
     error WindowOver();
@@ -253,6 +276,7 @@ contract TournamentHub is ReentrancyGuard {
         if (p.pool == 0 || p.end <= p.start || p.end <= block.timestamp || p.end - p.start > MAX_DURATION) {
             revert BadParams();
         }
+        if (p.revealWindow < MIN_REVEAL_WINDOW || p.revealWindow > MAX_REVEAL_WINDOW) revert BadParams();
         uint256 nPrizes = p.prizeBps.length;
         if (nPrizes == 0 || nPrizes > MAX_WINNERS) revert BadParams();
         uint256 sum = uint256(p.creatorBps) + p.platformBps;
@@ -274,6 +298,7 @@ contract TournamentHub is ReentrancyGuard {
         t.pool = p.pool;
         t.start = p.start;
         t.end = p.end;
+        t.revealWindow = p.revealWindow;
         t.bond = p.bond;
         t.perPlayerSeed = p.perPlayerSeed;
         t.creatorBps = p.creatorBps;
@@ -283,7 +308,9 @@ contract TournamentHub is ReentrancyGuard {
         committed[p.cabinetId][p.token] += p.pool;
 
         emit TournamentCreated(tid, p.cabinetId, msg.sender, p.token, p.pool, p.start, p.end, container);
-        emit TournamentRules(tid, p.bond, p.perPlayerSeed, p.creatorBps, p.platformBps, p.prizeBps, creator, t.platform);
+        emit TournamentRules(
+            tid, p.revealWindow, p.bond, p.perPlayerSeed, p.creatorBps, p.platformBps, p.prizeBps, creator, t.platform
+        );
 
         // Interaction last: move the pool into the coin box and check that exactly `pool` arrived.
         if (p.token == NATIVE) {
@@ -319,57 +346,98 @@ contract TournamentHub is ReentrancyGuard {
         if (!t.seeded && block.timestamp >= t.start) _open(tid, t);
     }
 
-    /// @notice Post a run. `nTicks` is the round length: the first gameplay tick whose outputs show OVER = 1, or the
-    ///         cabinet's maxTicks. `inputsPacked` is the canonical 4-bit-per-tick replay; `checkpoints[j]` is the
-    ///         keccak256 of the canonical state after chunk j (ReplayVerifier). msg.value must equal the bond.
-    ///         The full replay is emitted in `Claimed`; storage keeps only its commitment.
-    function claim(
-        uint256 tid,
-        uint16 score,
-        uint32 nTicks,
-        bytes calldata inputsPacked,
-        bytes32[] calldata checkpoints
-    ) external payable nonReentrant returns (uint256 claimId) {
+    /// @notice Commit to a run while the tournament is live. `commitHash` (see `hashRun`) hides the replay and score until
+    ///         the tournament is over, so nobody can copy or extend it. The first commit pays the bond (msg.value ==
+    ///         bond); a later commit by the same player replaces the hash, costs nothing more (msg.value == 0) and takes
+    ///         a new, later place in the tie order. A commit that is never revealed cannot rank.
+    function commit(uint256 tid, bytes32 commitHash) external payable nonReentrant {
         Tournament storage t = _tournament(tid);
         if (!t.seeded) revert NotOpen();
         if (block.timestamp > t.end) revert Closed();
         if (!entered[tid][msg.sender]) revert NotEntered();
-        if (msg.value != t.bond) revert BadBond();
-        if (nTicks == 0 || nTicks > t.maxTicks) revert BadClaim();
-        if (!Cab1.isCanonicalReplay(inputsPacked, nTicks)) revert BadClaim();
-        if (checkpoints.length != Cab1.chunkCount(nTicks)) revert BadClaim();
-        if (_claimIds[tid].length >= MAX_CLAIMS) revert TooManyClaims();
+        if (commitHash == bytes32(0)) revert BadClaim();
+        Commitment storage k = _commits[tid][msg.sender];
+        if (k.hash == bytes32(0)) {
+            if (msg.value != t.bond) revert BadBond();
+            if (commitCountOf[tid] >= MAX_CLAIMS) revert TooManyClaims();
+            commitCountOf[tid]++;
+            k.bond = uint96(msg.value);
+            totalBondsHeld += msg.value;
+        } else if (msg.value != 0) {
+            revert BadBond();
+        }
+        k.hash = commitHash;
+        k.seq = ++commitSeqOf[tid];
+        emit Committed(tid, msg.sender, commitHash, k.seq);
+    }
 
-        bytes32 commitment = keccak256(abi.encode(inputsPacked, checkpoints));
-        // Exact replays are only accepted once per tournament (a copied replay is rejected; see docs §5.4).
-        bytes32 replayKey = t.perPlayerSeed ? keccak256(abi.encode(msg.sender, commitment)) : commitment;
-        if (replaySeen[tid][replayKey]) revert DuplicateReplay();
-        replaySeen[tid][replayKey] = true;
+    /// @notice Open a commitment, after `end` and until `end + revealWindow`. Anyone may relay it: the hash fixes the
+    ///         player, who alone gets the prize and the bond. `nTicks` is the round length: the first gameplay tick whose
+    ///         outputs show OVER = 1, or the cabinet's maxTicks. `inputsPacked` is the canonical 4-bit-per-tick replay;
+    ///         `checkpoints[j]` is the keccak256 of the canonical state after chunk j (ReplayVerifier). The full replay
+    ///         is emitted in `Claimed`; storage keeps only its commitment.
+    function reveal(uint256 tid, address player, Reveal calldata r) external nonReentrant returns (uint256 claimId) {
+        Tournament storage t = _tournament(tid);
+        if (block.timestamp <= t.end) revert TooEarly();
+        if (block.timestamp > revealDeadline(tid)) revert Closed();
+        Commitment storage k = _commits[tid][player];
+        if (k.hash == bytes32(0) || k.hash != hashRun(tid, player, r)) revert BadReveal();
+        if (k.revealed) revert AlreadyRevealed();
+        if (r.nTicks == 0 || r.nTicks > t.maxTicks) revert BadClaim();
+        if (!Cab1.isCanonicalReplay(r.inputsPacked, r.nTicks)) revert BadClaim();
+        if (r.checkpoints.length != Cab1.chunkCount(r.nTicks)) revert BadClaim();
 
+        k.revealed = true;
         claimId = ++claimCount;
         _claims[claimId] = Claim({
             tid: tid,
-            player: msg.sender,
-            score: score,
-            nTicks: nTicks,
+            player: player,
+            score: r.score,
+            nTicks: r.nTicks,
             status: ClaimStatus.Pending,
             blockNumber: uint64(block.number),
-            bond: uint96(msg.value),
-            commitment: commitment
+            commitSeq: k.seq,
+            bond: k.bond,
+            commitment: keccak256(abi.encode(r.inputsPacked, r.checkpoints))
         });
+        k.bond = 0; // now held by the claim; totalBondsHeld is unchanged
         _claimIds[tid].push(claimId);
-        totalBondsHeld += msg.value;
+        currentClaimOf[tid][player] = claimId;
+        emit Claimed(tid, claimId, player, r.score, r.nTicks, _seedOf(t, player), r.inputsPacked, r.checkpoints);
+    }
 
-        uint256 prev = currentClaimOf[tid][msg.sender];
-        currentClaimOf[tid][msg.sender] = claimId;
-        emit Claimed(tid, claimId, msg.sender, score, nTicks, _seedOf(t, msg.sender), inputsPacked, checkpoints);
+    /// @notice After the reveal window, credit back the bond of a commitment that was never revealed.
+    function reclaimBond(uint256 tid, address player) external nonReentrant {
+        if (block.timestamp <= revealDeadline(tid)) revert TooEarly();
+        Commitment storage k = _commits[tid][player];
+        uint256 b = k.bond;
+        if (b == 0) revert NothingToWithdraw();
+        k.bond = 0;
+        totalBondsHeld -= b;
+        credit[player] += b;
+        totalCredit += b;
+        emit BondCredited(player, 0, b);
+    }
 
-        if (prev != 0 && _claims[prev].status == ClaimStatus.Pending) {
-            Claim storage old = _claims[prev];
-            old.status = ClaimStatus.Superseded;
-            _releaseBond(old, msg.sender, prev);
-            emit ClaimSuperseded(tid, prev, claimId);
-        }
+    /// @notice The hash to pass to `commit`. Bound to this chain, hub, tournament and player, so a copied hash cannot be
+    ///         revealed by anyone else. `salt` must be 32 random bytes kept secret until the reveal. Compute it locally:
+    ///         sending a run to a third-party RPC before `end` discloses it.
+    function hashRun(uint256 tid, address player, Reveal calldata r) public view returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                block.chainid, address(this), tid, player, r.score, r.nTicks, r.inputsPacked, r.checkpoints, r.salt
+            )
+        );
+    }
+
+    function revealDeadline(uint256 tid) public view returns (uint256) {
+        Tournament storage t = _tournament(tid);
+        return uint256(t.end) + t.revealWindow;
+    }
+
+    /// @notice Last second at which a claim can be challenged; `finalize` works after it.
+    function challengeDeadline(uint256 tid) public view returns (uint256) {
+        return revealDeadline(tid) + CHALLENGE_WINDOW;
     }
 
     /// @notice Fraud proof against one chunk of a pending claim. Re-supply the claim's replay and checkpoints (from its
@@ -398,12 +466,12 @@ contract TournamentHub is ReentrancyGuard {
     // ================================================================== settlement
 
     /// @notice Rank, schedule the payout legs and pay them from the container. Anyone may call, once, after
-    ///         end + CHALLENGE_WINDOW. If the batch payout fails (e.g. the engine's OKB float is empty or a recipient
+    ///         `challengeDeadline`. If the batch payout fails (e.g. the engine's OKB float is empty or a recipient
     ///         rejects OKB), the legs stay scheduled and `settle` / `settleLeg` pay them later.
     function finalize(uint256 tid) external nonReentrant {
         Tournament storage t = _tournament(tid);
         if (t.finalized) revert AlreadyFinalized();
-        if (block.timestamp <= uint256(t.end) + CHALLENGE_WINDOW) revert TooEarly();
+        if (block.timestamp <= challengeDeadline(tid)) revert TooEarly();
         t.finalized = true;
 
         uint256[] memory winners = _rank(tid);
@@ -521,6 +589,10 @@ contract TournamentHub is ReentrancyGuard {
         return _claims[claimId];
     }
 
+    function commitmentOf(uint256 tid, address player) external view returns (Commitment memory) {
+        return _commits[tid][player];
+    }
+
     function claimCountOf(uint256 tid) external view returns (uint256) {
         return _claimIds[tid].length;
     }
@@ -592,7 +664,7 @@ contract TournamentHub is ReentrancyGuard {
         bytes32[] calldata checkpoints
     ) internal view returns (ReplayVerifier.Verdict) {
         Tournament storage t = _t[c.tid];
-        if (block.timestamp > uint256(t.end) + CHALLENGE_WINDOW || t.finalized) revert WindowOver();
+        if (block.timestamp > challengeDeadline(c.tid) || t.finalized) revert WindowOver();
         ReplayVerifier.ChunkCase memory cc;
         cc.round = _round(c, t);
         cc.inputsPacked = inputsPacked;
@@ -619,33 +691,41 @@ contract TournamentHub is ReentrancyGuard {
         });
     }
 
-    /// @dev Top-K pending claims with score > 0, by score descending; ties go to the earlier claim (lower claimId).
-    ///      Superseded and invalidated claims never rank. A player has at most one pending claim.
+    /// @dev Top-K pending claims with score > 0, by score descending; ties go to the earlier commit (lower
+    ///      commitSeq, whatever the reveal order). Invalidated and unrevealed runs never rank. One claim per player.
     function _rank(uint256 tid) internal view returns (uint256[] memory winners) {
         uint256 k = _prizeBps[tid].length;
         uint256[] memory top = new uint256[](k);
         uint16[] memory topScore = new uint16[](k);
+        uint32[] memory topSeq = new uint32[](k);
         uint256 n;
         uint256[] storage ids = _claimIds[tid];
         for (uint256 i = 0; i < ids.length; i++) {
             Claim storage c = _claims[ids[i]];
             if (c.status != ClaimStatus.Pending || c.score == 0) continue;
             uint16 s = c.score;
-            if (n == k && s <= topScore[k - 1]) continue; // ids ascend, so an equal score never displaces
+            uint32 q = c.commitSeq;
+            if (n == k && !_beats(s, q, topScore[k - 1], topSeq[k - 1])) continue;
             uint256 pos = n < k ? n : k - 1;
-            while (pos > 0 && topScore[pos - 1] < s) {
+            while (pos > 0 && _beats(s, q, topScore[pos - 1], topSeq[pos - 1])) {
                 top[pos] = top[pos - 1];
                 topScore[pos] = topScore[pos - 1];
+                topSeq[pos] = topSeq[pos - 1];
                 pos--;
             }
             top[pos] = ids[i];
             topScore[pos] = s;
+            topSeq[pos] = q;
             if (n < k) n++;
         }
         winners = new uint256[](n);
         for (uint256 i = 0; i < n; i++) {
             winners[i] = top[i];
         }
+    }
+
+    function _beats(uint16 s, uint32 q, uint16 s2, uint32 q2) internal pure returns (bool) {
+        return s > s2 || (s == s2 && q < q2);
     }
 
     function _addLeg(uint256 tid, Leg[] storage legs, address to, uint256 amount, LegKind kind, uint256 claimId)

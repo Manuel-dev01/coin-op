@@ -102,6 +102,7 @@ abstract contract UnitBase is CoinOpHelpers {
             entryFee: 0,
             start: uint64(block.timestamp),
             end: uint64(block.timestamp + 1 days),
+            revealWindow: 1 hours,
             bond: bond,
             perPlayerSeed: false,
             creatorBps: 1000,
@@ -130,6 +131,8 @@ abstract contract UnitBase is CoinOpHelpers {
     }
 
     function _afterWindow(uint256 tid) internal {
-        vm.warp(uint256(hub.tournament(tid).end) + hub.CHALLENGE_WINDOW() + 1);
+        if (block.timestamp <= hub.revealDeadline(tid)) _revealAll(tid);
+        uint256 d = hub.challengeDeadline(tid);
+        if (block.timestamp <= d) vm.warp(d + 1);
     }
 }

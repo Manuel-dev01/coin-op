@@ -197,6 +197,7 @@ contract CoinOpFlowTest is CoinOpHelpers {
             entryFee: 0,
             start: uint64(block.timestamp),
             end: uint64(block.timestamp + 1 hours),
+            revealWindow: 1 hours,
             bond: 0.001 ether,
             perPlayerSeed: false,
             creatorBps: 1000,
@@ -236,9 +237,11 @@ contract CoinOpFlowTest is CoinOpHelpers {
 
         g = gasleft();
         uint256 ia = _claim(tid, alice, ra);
-        console.log("claim gas (alice:", ra.checkpoints.length, "checkpoints)", g - gasleft());
+        console.log("commit gas (alice, incl. test hashing and queueing)", g - gasleft());
         uint256 ib = _claim(tid, bob, rb);
         uint256 ic = _claim(tid, carol, rc);
+        _daveFake(tid);
+        _revealAll(tid);
         assertEq(hub.leaderboard(tid)[0], ic, "the fake leads until challenged");
 
         // Watchtower: the final chunk refutes the score.
@@ -258,21 +261,29 @@ contract CoinOpFlowTest is CoinOpHelpers {
         assertEq(uint8(hub.getClaim(ic).status), uint8(TournamentHub.ClaimStatus.Invalid));
         assertEq(hub.credit(watchtower), 0.001 ether);
 
-        _fullChunkChallenge(tid);
+        _fullChunkChallenge();
 
         bool aliceFirst = ra.score > rb.score || (ra.score == rb.score && ia < ib); // ties: earlier claim
         _settleAndCheck(tid, aliceFirst ? alice : bob, aliceFirst ? bob : alice);
     }
 
-    /// A full 30-tick chunk challenge (fabricated checkpoint 0 on a second fake).
-    function _fullChunkChallenge(uint256 tid) internal {
+    Run internal rd;
+    uint256 internal id4;
+
+    /// A second fake, with a fabricated checkpoint 0.
+    function _daveFake(uint256 tid) internal {
         address dave = makeAddr("dave");
         vm.prank(dave);
         hub.enter(tid);
-        Run memory rd = _honest(tid, dave, _replay(404, MAX_TICKS, _bAt3(40, 60, 80)));
-        rd.checkpoints[0] = keccak256("fabricated");
-        rd.score = 777;
-        uint256 id4 = _claim(tid, dave, rd);
+        Run memory r = _honest(tid, dave, _replay(404, MAX_TICKS, _bAt3(40, 60, 80)));
+        r.checkpoints[0] = keccak256("fabricated");
+        r.score = 777;
+        id4 = _claim(tid, dave, r);
+        rd = r;
+    }
+
+    /// A full 30-tick chunk challenge (fabricated checkpoint 0).
+    function _fullChunkChallenge() internal {
         vm.prank(watchtower);
         uint256 g = gasleft();
         ReplayVerifier.Verdict v = hub.challenge(id4, 0, new bytes(5), rd.inputs, rd.checkpoints);
@@ -283,7 +294,8 @@ contract CoinOpFlowTest is CoinOpHelpers {
     function _settleAndCheck(uint256 tid, address first, address second) internal {
         uint256 pool = 100e6;
         TournamentHub.Tournament memory t = hub.tournament(tid);
-        vm.warp(uint256(t.end) + hub.CHALLENGE_WINDOW() + 1);
+        assertEq(hub.challengeDeadline(tid), uint256(t.end) + 1 hours + 30 minutes);
+        vm.warp(hub.challengeDeadline(tid) + 1);
         uint256 tr0 = OPENER_TREASURY.balance;
         uint256 f0 = address(engine).balance;
         uint256 g = gasleft();

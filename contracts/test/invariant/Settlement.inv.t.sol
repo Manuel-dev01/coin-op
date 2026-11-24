@@ -33,6 +33,8 @@ contract SettlementHandler is CoinOpHelpers {
     bool public fakeSurvived;
     uint256 public calls;
     // campaign coverage counters (sum over all runs is printed by afterInvariant with -vv)
+    bool public revealedOutsideWindow;
+    uint256 public nCommits;
     uint256 public nHonest;
     uint256 public nFake;
     uint256 public nChallengesWon;
@@ -87,6 +89,7 @@ contract SettlementHandler is CoinOpHelpers {
             start: uint64(block.timestamp),
             end: uint64(block.timestamp + 1 hours + durSeed % 3 hours),
             bond: uint96(kSeed % 2 == 0 ? 0 : 0.001 ether),
+            revealWindow: uint32(10 minutes + durSeed % 2 hours),
             perPlayerSeed: (poolSeed >> 200) % 2 == 1,
             creatorBps: uint16(kSeed % 1500),
             platformBps: uint16((kSeed >> 32) % 800),
@@ -128,29 +131,33 @@ contract SettlementHandler is CoinOpHelpers {
         return hub.tournament(tid).seeded;
     }
 
-    function claimHonest(uint256 tidSeed, uint256 who, uint256 rng) external {
+    struct Posted {
+        address player;
+        bool isHonest;
+        Run run;
+    }
+
+    mapping(uint256 => mapping(address => Posted)) internal _posted; // tid => player => latest commitment
+
+    function _post(uint256 tid, address p, Run memory r, bool isHonest) internal {
+        _commit(tid, p, r);
+        Posted storage x = _posted[tid][p];
+        x.player = p;
+        x.isHonest = isHonest;
+        x.run = r;
+        nCommits++;
+    }
+
+    function commitHonest(uint256 tidSeed, uint256 who, uint256 rng) external {
         if (tids.length == 0) return;
         uint256 tid = _tid(tidSeed);
         address p = players[who % 4];
         if (!_canClaim(tid, p)) return;
         calls++;
-        Run memory r = _shortRun(tid, p, rng);
-        uint96 bond = hub.tournament(tid).bond;
-        vm.deal(p, bond);
-        vm.prank(p);
-        try hub.claim{value: bond}(tid, r.score, r.nTicks, r.inputs, r.checkpoints) returns (uint256 id) {
-            honest[id] = true;
-            nHonest++;
-            // The watchtower also re-verifies honest claims; a challenge must never succeed against them.
-            bytes memory s = _stateAtChunk(tid, p, r, 0);
-            vm.prank(watchtower);
-            try hub.challenge(id, 0, s, r.inputs, r.checkpoints) {
-                honestInvalidated = true;
-            } catch {}
-        } catch {}
+        _post(tid, p, _shortRun(tid, p, rng), true);
     }
 
-    function claimFake(uint256 tidSeed, uint256 who, uint256 rng, uint16 inflate, bool fakeCheckpoints) external {
+    function commitFake(uint256 tidSeed, uint256 who, uint256 rng, uint16 inflate, bool fakeCheckpoints) external {
         if (tids.length == 0) return;
         uint256 tid = _tid(tidSeed);
         address p = players[who % 4];
@@ -160,20 +167,38 @@ contract SettlementHandler is CoinOpHelpers {
         uint256 s = uint256(r.score) + 1 + inflate % 1000;
         r.score = uint16(s > type(uint16).max ? type(uint16).max : s);
         if (fakeCheckpoints) r.checkpoints[0] = keccak256(abi.encode(rng));
-        uint96 bond = hub.tournament(tid).bond;
-        vm.deal(p, bond);
-        vm.prank(p);
-        try hub.claim{value: bond}(tid, r.score, r.nTicks, r.inputs, r.checkpoints) returns (uint256 id) {
-            // Live watchtower: challenge the (single) chunk right away.
-            bytes memory st = _stateAtChunk(tid, p, r, 0);
+        _post(tid, p, r, false);
+    }
+
+    /// Reveal a player's commitment (any time: early and late reveals must fail). A live watchtower then challenges it.
+    function reveal(uint256 tidSeed, uint256 who) external {
+        if (tids.length == 0) return;
+        uint256 tid = _tid(tidSeed);
+        address p = players[who % 4];
+        Posted memory x = _posted[tid][p];
+        if (x.player == address(0)) return;
+        calls++;
+        bool inWindow = block.timestamp > hub.tournament(tid).end && block.timestamp <= hub.revealDeadline(tid);
+        try hub.reveal(tid, p, _reveal(tid, p, x.run)) returns (uint256 id) {
+            if (!inWindow) revealedOutsideWindow = true;
+            honest[id] = x.isHonest;
+            if (x.isHonest) nHonest++;
+            else nFake++;
+            bytes memory s = _stateAtChunk(tid, p, x.run, 0);
             vm.prank(watchtower);
-            nFake++;
-            try hub.challenge(id, 0, st, r.inputs, r.checkpoints) {
-                nChallengesWon++;
+            try hub.challenge(id, 0, s, x.run.inputs, x.run.checkpoints) {
+                if (x.isHonest) honestInvalidated = true;
+                else nChallengesWon++;
             } catch {
-                fakeSurvived = true;
+                if (!x.isHonest) fakeSurvived = true;
             }
         } catch {}
+    }
+
+    function reclaimBond(uint256 tidSeed, uint256 who) external {
+        if (tids.length == 0) return;
+        calls++;
+        try hub.reclaimBond(_tid(tidSeed), players[who % 4]) {} catch {}
     }
 
     function warp(uint256 dt) external {
@@ -282,18 +307,21 @@ contract SettlementInvariant is UnitBase {
         super.setUp();
         handler = new SettlementHandler(verifier, engine, hub, usdt, box, admin, cab, creator);
         targetContract(address(handler));
-        bytes4[] memory sel = new bytes4[](11);
+        bytes4[] memory sel = new bytes4[](14);
         sel[0] = handler.create.selector;
         sel[1] = handler.enter.selector;
         sel[2] = handler.enter.selector; // weight: entries matter
-        sel[3] = handler.claimHonest.selector;
-        sel[4] = handler.claimFake.selector;
+        sel[3] = handler.commitHonest.selector;
+        sel[4] = handler.commitFake.selector;
         sel[5] = handler.warp.selector;
         sel[6] = handler.finalize.selector;
         sel[7] = handler.settle.selector;
         sel[8] = handler.float.selector;
         sel[9] = handler.withdraw.selector;
         sel[10] = handler.adminAction.selector;
+        sel[11] = handler.reveal.selector;
+        sel[12] = handler.reveal.selector; // weight: reveals matter
+        sel[13] = handler.reclaimBond.selector;
         targetSelector(FuzzSelector({addr: address(handler), selectors: sel}));
     }
 
@@ -375,6 +403,7 @@ contract SettlementInvariant is UnitBase {
     function invariant_challengesSoundAndComplete() public view {
         assertFalse(handler.honestInvalidated());
         assertFalse(handler.fakeSurvived());
+        assertFalse(handler.revealedOutsideWindow());
     }
 
     /// The hub's OKB covers every bond it holds and every credit it owes.
@@ -382,20 +411,42 @@ contract SettlementInvariant is UnitBase {
         assertEq(address(hub).balance, hub.totalCredit() + hub.totalBondsHeld());
     }
 
+    function _pastEnds() internal {
+        for (uint256 i = 0; i < handler.tidCount(); i++) {
+            uint256 e = hub.tournament(handler.tids(i)).end;
+            if (block.timestamp <= e) vm.warp(e + 1);
+        }
+    }
+
+    function _pastDeadlines() internal {
+        for (uint256 i = 0; i < handler.tidCount(); i++) {
+            uint256 e = hub.challengeDeadline(handler.tids(i));
+            if (block.timestamp <= e) vm.warp(e + 1);
+        }
+    }
+
     /// Deterministic walk through every handler path (proves the campaign's actions are reachable and effective).
     function test_handlerSmoke() public {
         handler.create(50e6, 2, false, 0); // 3 prizes, bond 0.001
         handler.create(1 ether, 1, true, 0); // native
         handler.enter(0, 0);
-        handler.claimHonest(0, 0, 7);
-        handler.claimHonest(0, 1, 8);
-        handler.claimFake(0, 2, 9, 50, false);
-        handler.claimFake(1, 3, 10, 5, true);
-        handler.claimHonest(1, 1, 11);
+        handler.commitHonest(0, 0, 7);
+        handler.commitHonest(0, 1, 8);
+        handler.commitFake(0, 2, 9, 50, false);
+        handler.commitFake(1, 3, 10, 5, true);
+        handler.commitHonest(1, 1, 11);
+        handler.commitHonest(0, 3, 12); // never revealed
         handler.adminAction(5, address(0x1234));
-        handler.warp(2 hours - 1);
-        handler.warp(2 hours - 1);
-        handler.warp(2 hours - 1);
+        handler.reveal(0, 0); // too early: must fail
+        assertEq(handler.nHonest() + handler.nFake(), 0);
+        _pastEnds();
+        for (uint256 i = 0; i < 3; i++) {
+            handler.reveal(0, i);
+            handler.reveal(1, i);
+        }
+        handler.reveal(1, 3);
+        _pastDeadlines();
+        handler.reclaimBond(0, 3);
         handler.finalize(0);
         handler.finalize(1);
         handler.settle(0, 0, false);

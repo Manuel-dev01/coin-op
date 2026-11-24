@@ -12,7 +12,7 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
 - **The processor is trusted to compute `step()` correctly.** Cabinets must be on a genuine TapeOut CPU
   (`factory.isCPU`). A processor itself is frozen once created (PLAN §5.10), but the factory is upgradeable.
 - **Optimistic settlement needs a live challenger.** A fabricated claim that nobody challenges within
-  `end + 30 min` is paid. The watchtower is that challenger; anyone can also challenge permissionlessly with the
+  `challengeDeadline` is paid. The watchtower is that challenger; anyone can also challenge permissionlessly with the
   public `ReplayVerifier` and the replay in the `Claimed` event.
   - **Cost asymmetry:** a fabricated claim costs the attacker about 0.1–0.2M gas, and refuting it costs about one
     chunk of gas (§3). With `bond = 0` (sponsor tournaments) many fake top claims from many wallets would cost the
@@ -20,11 +20,11 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
   - Only claims that would rank in the top K need refuting.
   - Recommended: a small bond (e.g. 0.001 OKB) on public tournaments, so the challenger's gas is covered.
 - **Bots and replay copying.** Verification proves a replay is genuine. It does not prove a human played it.
-  - Exact replay copies are rejected.
-  - A near-copy can tie the leader and lose the tie to them, so it can still take a lower rank.
-  - With a shared seed, extending the leader's public replay past its fatal mistake can take **rank 1**.
-  - `perPlayerSeed = true` does **not** block copying: matching a 16-bit seed takes seconds of wallet generation
-    (`sim/scripts/seed-grind.ts`). **OPEN: do not run a funded tournament until this is resolved** (CONTRACTS.md §5.4).
+  - Replay copying and prefix extension are blocked by commit–reveal (CONTRACTS.md §5.4, `test_copying_isBlocked`).
+  - `perPlayerSeed` is **not** a copy protection: matching a 16-bit seed takes seconds (`sim/scripts/seed-grind.ts`).
+  - Not stopped: several wallets per person, sharing a run off-chain, bots.
+- **Commit slots.** A tournament accepts 5,000 committers. With a zero bond, filling them costs only gas, so use a
+  non-zero bond on any funded tournament.
 - **Seed grinding.** The seed comes from `blockhash(block.number − 1)` when `open`/`enter` runs. The caller can
   choose *when* to open, and the sequencer can see the hash early. The seed is the same for every player (or
   per-player with `perPlayerSeed`), so this only lets someone pick among layouts, and every player learns the seed
@@ -65,6 +65,8 @@ python -m slither . --filter-paths "lib/|test/|script/" --exclude-dependencies
   - reentrancy-eth, reentrancy-benign, costly-loop and unindexed-event-address are gone.
   - What remains is R2–R5, R7 (`transferAdmin`, container), R8–R14, all triaged below.
   - No high or medium finding is left untriaged.
+- **Re-run after commit–reveal (2026-11-24):** **58 results**, same detectors as before. `commit`, `reveal` and
+  `reclaimBond` add only `timestamp` notes (window checks, by design); `claim` is gone.
 
 | # | Detector | Where | Triage |
 |---|---|---|---|
@@ -80,7 +82,7 @@ python -m slither . --filter-paths "lib/|test/|script/" --exclude-dependencies
 | R10 | unused-return | `_measureStep` ignores `step`'s outputs; `_payOne` ignores the native `execute` return; tuple destructuring of `roundInfo` | **By design.** `step` is called only to measure gas. Native transfers return nothing; ERC-20 returns are checked |
 | R11 | timestamp | tournament windows, `CONFIG_DELAY` | Accepted. The windows are minutes to days long, and about 1 s blocks give a sequencer no meaningful leeway |
 | R12 | low-level-calls | OKB refunds and withdrawals, `_safeTransferFrom` | **By design.** The return values are checked |
-| R13 | cyclomatic-complexity | `listCabinet`, `createTournament`, `claim` | Accepted. These are flat validation lists |
+| R13 | cyclomatic-complexity | `listCabinet`, `createTournament` | Accepted. These are flat validation lists |
 | R14 | naming-convention | `EXEC_FEE`, `BATCH_FEE`, `MAX_PAYLOAD` in the protocol interfaces | Protocol ABI names; they must match |
 | R15 | unindexed-event-address | `PlatformQueued`, `PlatformSet` | **Fixed:** the address is now indexed |
 

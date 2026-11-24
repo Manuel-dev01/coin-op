@@ -104,27 +104,29 @@ Guarantees by construction:
 ### 5.1 Functions
 | Function | Who / when | Notes |
 |---|---|---|
-| `createTournament(TournamentParams)` payable | anyone (sponsor), not paused | `{cabinetId, token, pool, entryFee, start, end, bond, perPlayerSeed, creatorBps, platformBps, prizeBps[]}`. `entryFee` must be 0 in v0 (paid pools are stretch). 1–10 prize ranks, each > 0; creator + platform + prizes ≤ 100%; duration ≤ 30 days; token allowlisted. The pool goes straight into the container (msg.value for OKB, `transferFrom` for ERC-20), and the hub checks the container's balance rose by exactly `pool` |
+| `createTournament(TournamentParams)` payable | anyone (sponsor), not paused | `{cabinetId, token, pool, entryFee, start, end, revealWindow, bond, perPlayerSeed, creatorBps, platformBps, prizeBps[]}`. `entryFee` must be 0 in v0 (paid pools are stretch). 1–10 prize ranks, each > 0; creator + platform + prizes ≤ 100%; duration ≤ 30 days; `revealWindow` 10 min – 2 days; token allowlisted. The pool goes straight into the container (msg.value for OKB, `transferFrom` for ERC-20), and the hub checks the container's balance rose by exactly `pool` |
 | `open(tid)` | anyone, once, `start ≤ now ≤ end` | Fixes the seed. `enter` calls it automatically |
 | `enter(tid)` | any wallet, once, before `end` | |
-| `claim(tid, score, nTicks, inputsPacked, checkpoints)` payable | entrants, `start ≤ now ≤ end`, msg.value = bond | Rejects a non-canonical replay, a wrong checkpoint count or `nTicks ∉ [1, maxTicks]`. Stores only `commitment = keccak256(abi.encode(inputs, checkpoints))`; the full replay is in the `Claimed` event. A newer claim by the same player supersedes the older one, whose bond is credited back. An exact replay is accepted once per tournament |
-| `challenge(claimId, chunkIndex, stateAtChunkStart, inputsPacked, checkpoints)` | anyone, until `end + 30 min` | Checks the commitment, then `verifier.judgeChunk`. A fraud verdict marks the claim Invalid and credits its bond to the challenger; `Holds` reverts `ClaimHolds` |
-| `finalize(tid)` | anyone, once, after `end + 30 min` | Ranks, schedules the legs, releases surviving bonds, then pays all legs in one batch. If the batch reverts (empty float, a recipient that rejects), the legs stay scheduled and nothing is lost |
+| `commit(tid, hash)` payable | entrants, `start ≤ now ≤ end` | Stores only `hash = hashRun(tid, player, {score, nTicks, salt, inputsPacked, checkpoints})`, bound to chain, hub, tournament and player. First commit: msg.value = bond. A later commit replaces the hash for free and goes to the back of the tie order |
+| `reveal(tid, player, Reveal)` | anyone (relayable), `end < now ≤ end + revealWindow` | Must match the hash. Rejects a non-canonical replay, a wrong checkpoint count or `nTicks ∉ [1, maxTicks]`. Creates the claim; the full replay is in the `Claimed` event and storage keeps `keccak256(abi.encode(inputs, checkpoints))` |
+| `reclaimBond(tid, player)` | anyone, after `end + revealWindow` | Credits the player's bond if the commitment was never revealed |
+| `challenge(claimId, chunkIndex, stateAtChunkStart, inputsPacked, checkpoints)` | anyone, from the reveal until `end + revealWindow + 30 min` | Checks the commitment, then `verifier.judgeChunk`. A fraud verdict marks the claim Invalid and credits its bond to the challenger; `Holds` reverts `ClaimHolds` |
+| `finalize(tid)` | anyone, once, after `end + revealWindow + 30 min` (`challengeDeadline`) | Ranks, schedules the legs, releases surviving bonds, then pays all legs in one batch. If the batch reverts (empty float, a recipient that rejects), the legs stay scheduled and nothing is lost |
 | `settle(tid)` / `settleLeg(tid, i)` | anyone, after finalize | Retry all unpaid legs / pay one leg alone (isolates a bad recipient) |
 | `withdraw()` | anyone with credit | Pull-payment for bonds |
 | `setPaused`, `queuePlatform`/`applyPlatform`, `queueToken`/`applyToken`, `transferAdmin`/`acceptAdmin` | admin (apply: anyone after the delay) | §5.3 |
 | views | anyone | `tournament`, `prizeBpsOf`, `getClaim`, `claimCountOf`, `claimIdsOf(tid, offset, limit)`, `entrantCount`, `entrantsOf(tid, offset, limit)`, `legsOf`, `leaderboard` (the exact ranking finalize would apply now), `seedOf(tid, player)`, `currentClaimOf`, `roundOf(claimId)` (the `Round` a watchtower passes to the verifier), `committed(cabinetId, token)`, `credit` |
 
 Events carry everything the proof page needs: `TournamentCreated`, `TournamentRules`, `TournamentOpened`, `Entered`,
-`Claimed` (with the replay and checkpoints), `ClaimSuperseded`, `Challenged` (with the verdict), `Finalized`,
+`Committed` (hash only), `Claimed` (with the replay and checkpoints), `Challenged` (with the verdict), `Finalized`,
 `LegScheduled`, `LegPaid`, `SettlementDeferred`, `BondCredited`, `Withdrawn`, and the admin events. Because X Layer
 RPCs cap `eth_getLogs` at 100 blocks, `Claim.blockNumber` records where each `Claimed` event is, and every list has
 a paged view getter.
 
 ### 5.2 Settlement rules (ties and edge cases)
-- **Who ranks:** Pending claims (not superseded, not invalidated) with score > 0. A player has at most one.
-- **Order:** score descending. **Ties go to the earlier claim** (lower claimId). Superseding a claim gives it a new,
-  later claimId.
+- **Who ranks:** revealed, not invalidated claims with score > 0. One per player. An unrevealed commit never ranks.
+- **Order:** score descending. **Ties go to the earlier commit** (`commitSeq`), whatever the reveal order. Replacing a
+  commit takes a later place.
 - **Legs** (each amount rounds down; zero amounts are skipped):
   - rank i gets `pool × prizeBps[i] / 10000`;
   - the creator gets `pool × creatorBps / 10000`;
@@ -134,12 +136,12 @@ a paged view getter.
 - The legs always sum to exactly `pool`, so a tournament can never pay more than its own pool. `committed[cabinetId][token]`
   tracks unpaid pool money per container. Tokens sent straight to a container are never committed and no code
   path can move them (`test_finalize_onlyOwnPoolEvenIfContainerHoldsMore`).
-- **Bonds:** a surviving claim's bond is credited back at finalize, a superseded claim's at supersede time, and an
-  invalidated claim's goes to the successful challenger. All of it is pull-based via `withdraw`.
+- **Bonds:** a surviving claim's bond is credited back at finalize, an invalidated claim's goes to the successful
+  challenger, and an unrevealed commitment's is credited back through `reclaimBond`. All pull-based via `withdraw`.
 - **Snapshots:** the creator, platform address and cabinet maxTicks are copied into the tournament at creation.
   Later admin changes never affect an existing tournament.
-- **Time:** claims are allowed up to and including `end`, challenges up to and including `end + 1800 s`, and
-  finalize from `end + 1801 s`.
+- **Time:** commits up to and including `end`; reveals from `end + 1 s` to `end + revealWindow`; challenges up to and
+  including `end + revealWindow + 1800 s`; finalize after that.
 
 ### 5.3 Admin powers (no funds)
 - `setPaused`: **instant.** It only blocks `createTournament`. Enter, claim, challenge, finalize, settle and withdraw
@@ -149,27 +151,28 @@ a paged view getter.
 - No admin function reads or writes a tournament's pool, legs, claims or bonds, or any container
   (`invariant_noAdminFundPath`, `test_adminPathsMoveNoContainerFunds`).
 
-### 5.4 Replay copying (open design question for the lead)
-Claims are public, and with the SPEC seed every player plays the same seed, so anyone can resubmit the leader's
-replay.
-- **Exact copies are rejected** (`DuplicateReplay`).
-- **A near-copy still works.** A copy changed only on the final tick, for example LEFT on the OVER tick, changes the
-  final state but not the score, because CAB-1 outputs are Moore. It ties, and loses the tie to the original, so the
-  copier can take rank 2 and below. `test_finalize_ties_earlierClaimWins_andZeroScoreNeverRanks` demonstrates exactly this.
-- **Prefix extension can win rank 1** (lead review 2026-11-24; reasoned from the code, no test yet). Claims are public
-  until `end` and the seed is shared, so anyone can take the leader's inputs up to just before the fatal mistake, play
-  on from there, and post a strictly higher honest score. Paying only 1st place does not fix this.
-- **Partial mitigation, NOT sufficient:** set `perPlayerSeed = true`. The seed is 16 bits and `enter` stays open after
-  the seed is public, so a copier can generate wallets until one has the leader's seed, enter with it, and post the
-  replay (exact copies are accepted from another wallet in this mode). Measured with `sim/scripts/seed-grind.ts`:
-  about 79,000 addresses, 4 s; for CARRY (9 seed bits) about 590 addresses, 0.03 s. Closing entry before the seed is
-  fixed is not enough, because many wallets can enter up front. In this mode the seed includes the player's address, so a copied
-  replay sent from an arbitrary wallet fails verification (`test_perPlayerSeed_copiedReplayFailsVerification`). The trade-off is that players no
-  longer share one board layout.
-- **Real fix:** commit–reveal claims, so no replay is visible until claims are closed. Costs players a second step.
+### 5.4 Replay copying: solved with commit–reveal (2026-11-24, user decision)
+**The problem.** Replays must be public to be verified. The first version published them while the tournament was
+still open, so a copier could resubmit the leader's run with a change on the last tick (a tie, good for rank 2 and
+below), or play on from just before its fatal mistake and take **rank 1**.
 
-**Decision needed (reopened 2026-11-24):** build commit–reveal before Season 0 (lead's recommendation), or launch with a
-known copying hole. See docs/HANDOFF.md.
+**Why `perPlayerSeed` was not the fix.** The seed is 16 bits. `sim/scripts/seed-grind.ts` finds a wallet with a given
+player's seed in about 79,000 tries (4 s), or about 590 (0.03 s) for a cabinet that reads 9 seed bits. The option is
+still there, but it is not a copy protection.
+
+**The fix.** Until `end`, only a salted hash is on-chain. Replays appear after `end`, when no commit is accepted. A
+copied hash is useless because it is bound to its player (`test_copying_isBlocked`). Two identical honest runs are
+both valid, and the earlier commit ranks first.
+
+**What it does not stop:**
+- one person playing from several wallets, or friends sharing a run off-chain before `end`;
+- bots and solvers, which can search the known seed offline;
+- a player leaking their own run before `end`, for example through a share link. **The web app must not offer a share
+  link for a tournament run, or send the run to any server or RPC, before `end`.**
+
+**Cost to players.** A second transaction after the close. Anyone may relay it, so a player who hands the run and salt
+to a relayer need not come back, but that relayer then sees the run early. A lost salt means a lost claim. The live
+leaderboard can only show how many players committed, not their scores.
 
 ## 6. Gas (fork measurements)
 X Layer mainnet fork, real TapeOut processor, MOCK/TEST TAP circuit: 506 cells (469 NAND + 37 LATCH), the size of
@@ -183,8 +186,9 @@ Fork at head, block ≈ 76,593,700 (2026-11-22).
 | one `step` after warm-up in the same tx | 1,198,555 (no cheaper than cold) | — | 0.000024 |
 | `challenge`, full 30-tick chunk (BadCheckpoint) | **36,347,404** | — | 0.00073 |
 | `challenge`, final chunk of 8 ticks (WrongScore) | 9,760,286 | — | 0.00020 |
-| `claim`: 87-tick round, 44-byte replay, 3 checkpoints | **252,050** | the bond (0.001 OKB in the test) | 0.0000050 |
-| `finalize`: rank 4 claims, 5 legs paid in one `executeBatch` | **895,361** | **BATCH_FEE 0.0033 OKB** (engine float) | 0.000018 |
+| `commit` (first, with bond; unit test gas report, mock processor) | **147,299** | the bond | 0.0000029 |
+| `reveal` (`test_reveal_guards` run; unit test gas report, mock processor) | **234,899** | — | 0.0000047 |
+| `finalize`: rank 4 claims, 5 legs paid in one `executeBatch` | **896,677** | **BATCH_FEE 0.0033 OKB** (engine float) | 0.000018 |
 | `engine.payout`: one USDT0 `execute` | **144,300** | **EXEC_FEE 0.0013 OKB** | 0.0000029 |
 | `createTournament` (USDT0 `transferFrom` into the container) | 354,363 | — | 0.0000071 |
 | `enter`, first one (also fixes the seed) | 101,433 | — | 0.0000020 |
@@ -208,7 +212,7 @@ Reading the numbers:
 
 ## 7. Invariants (Foundry, `test/invariant/Settlement.inv.t.sol`)
 A handler drives random sequences, 64 runs × 64 calls. Its actions: create tournaments (USDT and OKB, random splits,
-bonds, perPlayerSeed), enter, post honest claims (re-executed, never hand-written), post fabricated claims (inflated
+bonds, perPlayerSeed), enter, commit honest runs (re-executed, never hand-written), commit fabricated runs (inflated
 score or fabricated checkpoint), warp time, finalize (twice), settle and settleLeg, drain or refill the engine's float,
 withdraw bonds, and random admin calls on both contracts.
 

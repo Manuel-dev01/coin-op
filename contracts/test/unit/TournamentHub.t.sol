@@ -151,63 +151,176 @@ contract TournamentHubTest is UnitBase {
 
     // ================================================================== claim
 
-    function test_claim_guards() public {
+    function test_commit_guards() public {
         uint256 tid = _create(_params(POOL, _prizes1(5000), 0.01 ether));
-        Run memory r = _honest(tid, alice, _replay(1, MAX_TICKS, _bAt3(3, 6, 9)));
         vm.deal(alice, 1 ether);
-
         vm.prank(alice);
         vm.expectRevert(TournamentHub.NotOpen.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        hub.commit{value: 0.01 ether}(tid, "h");
         _enter(tid, bob); // opens
-        r = _honest(tid, alice, _replay(1, MAX_TICKS, _bAt3(3, 6, 9)));
         vm.prank(alice);
         vm.expectRevert(TournamentHub.NotEntered.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        hub.commit{value: 0.01 ether}(tid, "h");
         _enter(tid, alice);
 
         vm.startPrank(alice);
         vm.expectRevert(TournamentHub.BadBond.selector);
-        hub.claim{value: 0}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        hub.commit{value: 0}(tid, "h");
         vm.expectRevert(TournamentHub.BadClaim.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, 0, "", r.checkpoints);
-        vm.expectRevert(TournamentHub.BadClaim.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, MAX_TICKS + 1, new bytes(61), r.checkpoints);
-        vm.expectRevert(TournamentHub.BadClaim.selector); // non-canonical: trailing byte
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, bytes.concat(r.inputs, hex"00"), r.checkpoints);
-        vm.expectRevert(TournamentHub.BadClaim.selector); // wrong checkpoint count
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, new bytes32[](5));
-        uint256 id = hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        hub.commit{value: 0.01 ether}(tid, bytes32(0));
+        hub.commit{value: 0.01 ether}(tid, "h");
+        vm.expectRevert(TournamentHub.BadBond.selector); // the bond is paid once
+        hub.commit{value: 0.01 ether}(tid, "h2");
+        hub.commit(tid, "h2");
         vm.stopPrank();
-
-        TournamentHub.Claim memory c = hub.getClaim(id);
-        assertEq(c.player, alice);
-        assertEq(c.score, r.score);
-        assertEq(uint8(c.status), uint8(TournamentHub.ClaimStatus.Pending));
-        assertEq(c.blockNumber, block.number);
-        assertEq(c.commitment, keccak256(abi.encode(r.inputs, r.checkpoints)));
+        assertEq(hub.commitmentOf(tid, alice).hash, bytes32("h2"));
+        assertEq(hub.commitmentOf(tid, alice).seq, 2, "a replacement goes to the back of the tie order");
+        assertEq(hub.commitCountOf(tid), 1);
         assertEq(hub.totalBondsHeld(), 0.01 ether);
-
-        // An exact copy of alice's replay is rejected.
-        vm.deal(bob, 1 ether);
-        vm.prank(bob);
-        vm.expectRevert(TournamentHub.DuplicateReplay.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        assertEq(hub.claimCountOf(tid), 0, "nothing is public before the end");
 
         vm.warp(hub.tournament(tid).end + 1);
         vm.prank(alice);
         vm.expectRevert(TournamentHub.Closed.selector);
-        hub.claim{value: 0.01 ether}(tid, r.score, r.nTicks, r.inputs, r.checkpoints);
+        hub.commit(tid, "h3");
     }
 
-    function test_claim_supersedeRefundsBond() public {
+    function test_reveal_guards() public {
         uint256 tid = _create(_params(POOL, _prizes1(5000), 0.01 ether));
         _enter(tid, alice);
-        uint256 a = _claim(tid, alice, _play(tid, alice, 1));
-        uint256 b = _claim(tid, alice, _play(tid, alice, 2));
-        assertEq(uint8(hub.getClaim(a).status), uint8(TournamentHub.ClaimStatus.Superseded));
-        assertEq(hub.currentClaimOf(tid, alice), b);
-        assertEq(hub.credit(alice), 0.01 ether, "old bond credited");
+        Run memory r = _honest(tid, alice, _replay(1, MAX_TICKS, _bAt3(3, 6, 9)));
+        _commit(tid, alice, r);
+        TournamentHub.Reveal memory v = _reveal(tid, alice, r);
+        uint256 end = hub.tournament(tid).end;
+
+        vm.warp(end);
+        vm.expectRevert(TournamentHub.TooEarly.selector); // still hidden at `end` itself
+        hub.reveal(tid, alice, v);
+        vm.warp(end + 1);
+        vm.expectRevert(TournamentHub.BadReveal.selector);
+        hub.reveal(tid, bob, v); // never committed
+        v.salt = "wrong";
+        vm.expectRevert(TournamentHub.BadReveal.selector);
+        hub.reveal(tid, alice, v);
+        v = _reveal(tid, alice, r);
+        v.score += 1;
+        vm.expectRevert(TournamentHub.BadReveal.selector); // the score is bound too
+        hub.reveal(tid, alice, v);
+
+        v = _reveal(tid, alice, r);
+        vm.prank(carol); // a relayer: the claim still belongs to alice
+        uint256 id = hub.reveal(tid, alice, v);
+        TournamentHub.Claim memory c = hub.getClaim(id);
+        assertEq(c.player, alice);
+        assertEq(c.score, r.score);
+        assertEq(c.bond, 0.01 ether);
+        assertEq(uint8(c.status), uint8(TournamentHub.ClaimStatus.Pending));
+        assertEq(c.blockNumber, block.number);
+        assertEq(c.commitment, keccak256(abi.encode(r.inputs, r.checkpoints)));
+        assertEq(hub.currentClaimOf(tid, alice), id);
+        assertEq(hub.totalBondsHeld(), 0.01 ether, "moved, not released");
+        vm.expectRevert(TournamentHub.AlreadyRevealed.selector);
+        hub.reveal(tid, alice, v);
+        vm.warp(hub.revealDeadline(tid) + 1);
+        vm.expectRevert(TournamentHub.NothingToWithdraw.selector); // a revealed bond cannot be reclaimed
+        hub.reclaimBond(tid, alice);
+    }
+
+    function test_reveal_rejectsMalformedRuns() public {
+        for (uint256 i = 0; i < 4; i++) {
+            uint256 tid = _create(_params(POOL, _prizes1(5000), 0));
+            _enter(tid, alice);
+            Run memory r = _honest(tid, alice, _replay(1, MAX_TICKS, _bAt3(3, 6, 9)));
+            if (i == 0) {
+                r.nTicks = 0;
+                r.inputs = "";
+            } else if (i == 1) {
+                r.nTicks = MAX_TICKS + 1;
+                r.inputs = new bytes(61);
+            } else if (i == 2) {
+                r.inputs = bytes.concat(r.inputs, hex"00"); // trailing byte
+            } else {
+                r.checkpoints = new bytes32[](5); // wrong count
+            }
+            _commit(tid, alice, r);
+            vm.warp(hub.tournament(tid).end + 1);
+            TournamentHub.Reveal memory v = _reveal(tid, alice, r);
+            vm.expectRevert(TournamentHub.BadClaim.selector);
+            hub.reveal(tid, alice, v);
+        }
+    }
+
+    // ------------------------------------------------------------------ replay copying
+
+    /// The attacks from docs/CONTRACTS.md 5.4: copying a hash, or copying / extending a replay once it is public.
+    function test_copying_isBlocked() public {
+        uint256 tid = _create(_params(POOL, _prizes1(5000), 0));
+        _enter(tid, alice);
+        _enter(tid, bob);
+        Run memory ra = _play(tid, alice, 1);
+        _commit(tid, alice, ra);
+
+        // Bob sees only alice's hash while the tournament is live. Committing the same hash is useless to him.
+        bytes32 h = hub.commitmentOf(tid, alice).hash;
+        vm.prank(bob);
+        hub.commit(tid, h);
+        vm.warp(hub.tournament(tid).end + 1);
+        TournamentHub.Reveal memory v = _reveal(tid, alice, ra);
+        hub.reveal(tid, alice, v);
+        vm.expectRevert(TournamentHub.BadReveal.selector); // the hash is bound to alice
+        hub.reveal(tid, bob, v);
+        v = _reveal(tid, bob, ra);
+        vm.expectRevert(TournamentHub.BadReveal.selector); // a copy made now was never committed
+        hub.reveal(tid, bob, v);
+        vm.prank(bob);
+        vm.expectRevert(TournamentHub.Closed.selector); // and neither a copy nor an extension can be committed any more
+        hub.commit(tid, keccak256("extended copy"));
+    }
+
+    function test_replacedCommitCannotBeRevealed() public {
+        uint256 tid = _std();
+        Run memory r1 = _play(tid, alice, 1);
+        Run memory r2 = _play(tid, alice, 2);
+        _commit(tid, alice, r1);
+        _commit(tid, alice, r2);
+        vm.warp(hub.tournament(tid).end + 1);
+        TournamentHub.Reveal memory v = _reveal(tid, alice, r1);
+        vm.expectRevert(TournamentHub.BadReveal.selector);
+        hub.reveal(tid, alice, v);
+        hub.reveal(tid, alice, _reveal(tid, alice, r2));
+    }
+
+    function test_ties_earlierCommitWins_evenIfRevealedLater() public {
+        uint256 tid = _std();
+        Run memory r = _play(tid, alice, 1); // shared seed: the same run is honest for both players
+        assertGt(r.score, 0);
+        _commit(tid, alice, r); // alice commits first
+        _commit(tid, bob, r);
+        vm.warp(hub.tournament(tid).end + 1);
+        hub.reveal(tid, bob, _reveal(tid, bob, r)); // bob reveals first
+        uint256 ia = hub.reveal(tid, alice, _reveal(tid, alice, r));
+        assertEq(hub.leaderboard(tid)[0], ia);
+    }
+
+    function test_unrevealedNeverRanks_bondReclaimable() public {
+        uint256 tid = _create(_params(POOL, _prizes1(5000), 0.01 ether));
+        _enter(tid, alice);
+        Run memory r = _play(tid, alice, 1);
+        _commit(tid, alice, r);
+        uint256 deadline = hub.revealDeadline(tid);
+        vm.warp(deadline);
+        vm.expectRevert(TournamentHub.TooEarly.selector);
+        hub.reclaimBond(tid, alice);
+        vm.warp(deadline + 1);
+        TournamentHub.Reveal memory v = _reveal(tid, alice, r);
+        vm.expectRevert(TournamentHub.Closed.selector);
+        hub.reveal(tid, alice, v);
+        hub.reclaimBond(tid, alice); // anyone may call; the credit is alice's
+        assertEq(hub.credit(alice), 0.01 ether);
+        assertEq(hub.totalBondsHeld(), 0);
+        vm.warp(hub.challengeDeadline(tid) + 1);
+        hub.finalize(tid);
+        assertEq(usdt.balanceOf(sponsor), POOL, "no revealed run: full refund");
         uint256 bal = alice.balance;
         vm.prank(alice);
         hub.withdraw();
@@ -215,6 +328,22 @@ contract TournamentHubTest is UnitBase {
         vm.prank(alice);
         vm.expectRevert(TournamentHub.NothingToWithdraw.selector);
         hub.withdraw();
+    }
+
+    function test_revealWindow_bounds() public {
+        TournamentHub.TournamentParams memory p = _params(POOL, _prizes1(5000), 0);
+        usdt.mint(sponsor, POOL);
+        uint32 lo = uint32(hub.MIN_REVEAL_WINDOW());
+        uint32 hi = uint32(hub.MAX_REVEAL_WINDOW());
+        vm.startPrank(sponsor);
+        usdt.approve(address(hub), POOL);
+        p.revealWindow = lo - 1;
+        vm.expectRevert(TournamentHub.BadParams.selector);
+        hub.createTournament(p);
+        p.revealWindow = hi + 1;
+        vm.expectRevert(TournamentHub.BadParams.selector);
+        hub.createTournament(p);
+        vm.stopPrank();
     }
 
     // ================================================================== challenge
@@ -226,6 +355,7 @@ contract TournamentHubTest is UnitBase {
         fake.score += 500; // fabricated high score, honest checkpoints
         uint256 id = _claim(tid, alice, fake);
 
+        _revealAll(tid);
         uint256 last = fake.checkpoints.length - 1;
         bytes memory s = _stateAtChunk(tid, alice, fake, last);
         // earlier chunks hold, so challenging them reverts
@@ -259,6 +389,7 @@ contract TournamentHubTest is UnitBase {
             fake.checkpoints[i] = keccak256(abi.encode("garbage", i));
         }
         uint256 id = _claim(tid, bob, fake);
+        _revealAll(tid);
         bytes memory s0 = _stateAtChunk(tid, bob, fake, 0);
         vm.prank(watchtower);
         ReplayVerifier.Verdict v = hub.challenge(id, 0, s0, fake.inputs, fake.checkpoints);
@@ -272,6 +403,7 @@ contract TournamentHubTest is UnitBase {
         assertEq(r.nTicks, MAX_TICKS);
         assertEq(r.checkpoints.length, 5); // 121 ticks
         uint256 id = _claim(tid, carol, r);
+        _revealAll(tid);
         for (uint256 j = 0; j < r.checkpoints.length; j++) {
             bytes memory s = _stateAtChunk(tid, carol, r, j);
             vm.expectRevert(TournamentHub.ClaimHolds.selector);
@@ -411,6 +543,7 @@ contract TournamentHubTest is UnitBase {
         fake.score = honest.score + 100;
         _claim(tid, alice, honest);
         uint256 fid = _claim(tid, bob, fake);
+        _revealAll(tid);
 
         assertEq(hub.leaderboard(tid)[0], fid, "the fake leads until challenged");
         uint256 last = fake.checkpoints.length - 1;
@@ -504,7 +637,8 @@ contract TournamentHubTest is UnitBase {
         assertTrue(hub.seedOf(tid, alice) != hub.seedOf(tid, bob));
         Run memory ra = _play(tid, alice, 81);
         _claim(tid, alice, ra);
-        uint256 copy = _claim(tid, bob, ra); // accepted (different key), but bob's round uses bob's seed
+        uint256 copy = _claim(tid, bob, ra); // bob's round uses bob's seed
+        _revealAll(tid);
         assertEq(hub.roundOf(copy).seed, hub.seedOf(tid, bob));
         // Under bob's seed the LFSR state differs from tick 1 on, so alice's checkpoint 0 cannot match.
         vm.prank(watchtower);
@@ -525,6 +659,7 @@ contract TournamentHubTest is UnitBase {
         hub.applyPlatform();
         uint256 tid = _std(); // created before the change: keeps the old platform
         _claim(tid, alice, _play(tid, alice, 91));
+        _revealAll(tid);
         vm.warp(block.timestamp + 1 days);
         hub.applyPlatform();
         assertEq(hub.platform(), np);
