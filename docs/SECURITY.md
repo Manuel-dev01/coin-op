@@ -22,7 +22,9 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
 - **Bots and replay copying.** Verification proves a replay is genuine. It does not prove a human played it.
   - Exact replay copies are rejected.
   - A near-copy can tie the leader and lose the tie to them, so it can still take a lower rank.
-  - `perPlayerSeed = true` blocks this entirely (CONTRACTS.md §5.4).
+  - With a shared seed, extending the leader's public replay past its fatal mistake can take **rank 1**.
+  - `perPlayerSeed = true` does **not** block copying: matching a 16-bit seed takes seconds of wallet generation
+    (`sim/scripts/seed-grind.ts`). **OPEN: do not run a funded tournament until this is resolved** (CONTRACTS.md §5.4).
 - **Seed grinding.** The seed comes from `blockhash(block.number − 1)` when `open`/`enter` runs. The caller can
   choose *when* to open, and the sequencer can see the hash early. The seed is the same for every player (or
   per-player with `perPlayerSeed`), so this only lets someone pick among layouts, and every player learns the seed

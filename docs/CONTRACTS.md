@@ -156,12 +156,20 @@ replay.
 - **A near-copy still works.** A copy changed only on the final tick, for example LEFT on the OVER tick, changes the
   final state but not the score, because CAB-1 outputs are Moore. It ties, and loses the tie to the original, so the
   copier can take rank 2 and below. `test_finalize_ties_earlierClaimWins_andZeroScoreNeverRanks` demonstrates exactly this.
-- **Mitigation available now:** set `perPlayerSeed = true`. The seed then includes the player's address, so a copied
-  replay fails verification (`test_perPlayerSeed_copiedReplayFailsVerification`). The trade-off is that players no
+- **Prefix extension can win rank 1** (lead review 2026-11-24; reasoned from the code, no test yet). Claims are public
+  until `end` and the seed is shared, so anyone can take the leader's inputs up to just before the fatal mistake, play
+  on from there, and post a strictly higher honest score. Paying only 1st place does not fix this.
+- **Partial mitigation, NOT sufficient:** set `perPlayerSeed = true`. The seed is 16 bits and `enter` stays open after
+  the seed is public, so a copier can generate wallets until one has the leader's seed, enter with it, and post the
+  replay (exact copies are accepted from another wallet in this mode). Measured with `sim/scripts/seed-grind.ts`:
+  about 79,000 addresses, 4 s; for CARRY (9 seed bits) about 590 addresses, 0.03 s. Closing entry before the seed is
+  fixed is not enough, because many wallets can enter up front. In this mode the seed includes the player's address, so a copied
+  replay sent from an arbitrary wallet fails verification (`test_perPlayerSeed_copiedReplayFailsVerification`). The trade-off is that players no
   longer share one board layout.
-- **Stronger fix (v1):** commit–reveal claims, a second phase that costs UX.
+- **Real fix:** commit–reveal claims, so no replay is visible until claims are closed. Costs players a second step.
 
-**Decision needed:** whether Season 0 sponsor tournaments run with `perPlayerSeed = true`.
+**Decision needed (reopened 2026-11-24):** build commit–reveal before Season 0 (lead's recommendation), or launch with a
+known copying hole. See docs/HANDOFF.md.
 
 ## 6. Gas (fork measurements)
 X Layer mainnet fork, real TapeOut processor, MOCK/TEST TAP circuit: 506 cells (469 NAND + 37 LATCH), the size of
