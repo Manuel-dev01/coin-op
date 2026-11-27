@@ -318,8 +318,9 @@ export async function estimate(c: Ctx, steps: Step[], from: Address, canEdit: bo
     c.log(`  ${s.label}  ${s.bytes} B  ~${g} gas`);
   }
   const gasPrice = await c.pub.getGasPrice();
+  const baseFee = (await c.pub.getBlock()).baseFeePerGas ?? gasPrice;
   const value = steps.reduce((a, s) => a + s.value, 0n);
-  return { gas: total, modelled, gasPrice, cost: total * gasPrice + value };
+  return { gas: total, modelled, gasPrice, cost: total * gasPrice + value, atBaseFee: total * baseFee + value };
 }
 
 /** Plain polling, tolerant of RPC errors (viem's block watcher hung on the anvil fork). */
@@ -458,7 +459,7 @@ async function main() {
     if (send && steps.length && !canEdit) throw new Error("the sender cannot edit this site (not the holder, or no live operator)");
     if (!send) {
       const e = await estimate(c, steps, from, canEdit);
-      console.log(`DRY RUN: ${steps.length} transactions, ~${e.gas} gas (${e.modelled} modelled), ~${formatEther(e.cost)} OKB. Nothing sent.`);
+      console.log(`DRY RUN: ${steps.length} transactions, ~${e.gas} gas (${e.modelled} modelled), ~${formatEther(e.cost)} OKB at eth_gasPrice (${formatEther(e.atBaseFee)} at the base fee). Nothing sent.`);
       return;
     }
     await confirmFunds(c, steps, from);

@@ -72,7 +72,7 @@ export type PreparedCommit = {
   reveal: RevealArgs;
   /** Contains the run and the salt: for the player's own backup only. */
   backup: string;
-  /** storage is not proven durable: sendCommit refuses unless the player confirmed the backup is saved */
+  /** Always true (docs/DEPLOY.md §A.2.4: storage may be evicted): sendCommit refuses until the backup is confirmed. */
   backupFirst: boolean;
 };
 
@@ -150,7 +150,7 @@ export class ClaimFlow {
     } catch (e) {
       throw new FlowError("vault", (e as Error).message);
     }
-    return { scope, hash, reveal, backup, backupFirst: a.storage.level !== "durable" };
+    return { scope, hash, reveal, backup, backupFirst: true };
   }
 
   /** Sends commit(tid, hash). `backupConfirmed`: the player saved the backup of this prepared commit. */

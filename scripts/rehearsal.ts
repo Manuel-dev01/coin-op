@@ -2,7 +2,9 @@
  * Full dress rehearsal of the mainnet launch on an anvil fork of X Layer (port 8549). Sends nothing to the real network and
  * reads no key: the real deployer is impersonated on the fork, everyone else is a throwaway address with test balances.
  *
- *   pnpm exec tsx --tsconfig web/tsconfig.json scripts/rehearsal.ts --dir <built site>  [--keep] [--rpc URL]
+ *   pnpm exec tsx --tsconfig web/tsconfig.json scripts/rehearsal.ts --dir <built site>  [--lobby] [--keep] [--rpc URL]
+ *
+ * --lobby: only the launch path (open the lobby container, publish as the NFT holder, bind the name, read back).
  *
  * It runs the very scripts the runbook uses (contracts/script/CoinOp.s.sol, scripts/publish-deweb.ts) on the real taped-out
  * cabinets #3 and #4, plays a tournament with the web app's own claim code, and prints the cost of every stage against the
@@ -22,7 +24,8 @@ import * as site from "./publish-deweb.ts";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const CONTRACTS = join(ROOT, "contracts");
-const WORK = join(ROOT, ".cache", "rehearsal");
+const LOBBY_ONLY = process.argv.includes("--lobby"); // the launch path only: open, publish as the holder, bind
+const WORK = join(ROOT, ".cache", LOBBY_ONLY ? "rehearsal-lobby" : "rehearsal");
 const PORT = 8549;
 const LOCAL = `http://127.0.0.1:${PORT}`;
 const argOf = (k: string) => {
@@ -230,6 +233,7 @@ async function main() {
     ok(o === DEPLOYER, `real circuit #${id} is held by the deployer`);
   }
   for (const a of [SPONSOR, PUBLISHER, ALICE, BOB, TOWER, ANYONE]) await rpc("anvil_setBalance", [a, "0xde0b6b3a7640000"]);
+  if (LOBBY_ONLY) return lobbyOnly(block, realOkb, realBem, realUsdt);
   await rpc("anvil_dealERC20", [SPONSOR, USDT0, `0x${POOL.toString(16)}`]);
   ok((await usdtOf(SPONSOR)) === POOL, "sponsor has 10 test USDT0 (fork only)");
 
@@ -269,6 +273,56 @@ async function main() {
   const c = forge("check()", [], ANYONE, {}, false);
   ok(c.out.includes("CHECK PASSED"), "check() passes on the final state");
   await report(block, realOkb, realBem, realUsdt);
+}
+
+/** Launch path: the deployer holds circuit #1 and publishes the lobby itself. No engine, no operator. */
+async function lobbyOnly(block: bigint, okb: bigint, bem: bigint, usdt: bigint) {
+  const files = site.loadDir(SITE_DIR);
+  const bytes = files.reduce((n, f) => n + f.bytes.length, 0);
+  console.log(`
+# L0 dry run before anything exists (${files.length} files, ${bytes} bytes)`);
+  const dry0 = cli(["--circuit", "1", "--dir", SITE_DIR]);
+  ok(dry0.out.includes("not opened yet") && dry0.out.includes("DRY RUN"), `dry run before opening: ${/DRY RUN.*/.exec(dry0.out)?.[0]}`);
+  refused("openLobby on a cabinet circuit", "openLobby(uint256)", ["3"], DEPLOYER, {}, "lobby circuit is 1");
+  refused("openLobby by a non-holder", "openLobby(uint256)", ["1"], ANYONE, {}, "does not own the lobby circuit");
+  await stage("L1 open lobby container (opener.open, #1)", "openLobby(uint256)", ["1"], DEPLOYER, "deployer");
+  await idempotent("openLobby(uint256)", ["1"], DEPLOYER);
+  const c = await site.connect({ rpc: LOCAL, circuit: LOBBY, account: DEPLOYER, log: () => {} });
+  ok(c.container === "0x996907b94e58d33C469Fc6ac572C0a212D06b507", `lobby container ${c.container} (= opener.accountOf on mainnet)`);
+  const dry = cli(["--circuit", "1", "--dir", SITE_DIR, "--from", DEPLOYER]);
+  const est = /DRY RUN: (\d+) transactions, ~(\d+) gas \((\d+) modelled\), ~([\d.]+) OKB/.exec(dry.out);
+  ok(!!est && est[3] === "0", `dry run after opening, node-estimated: ${est?.[0]}`);
+  const o = { fallback: "index.html", prune: false };
+  await cost("L2 publish lobby (deployer = holder, direct)", "deployer", DEPLOYER, async () => {
+    const first = await site.plan(c, files, o);
+    await site.sendSteps(c, first.steps.slice(0, 3)); // then "interrupted"
+    const rest = await site.plan(c, files, o);
+    ok(rest.steps.length === first.steps.length - 3, `resume: ${rest.steps.length} of ${first.steps.length} transactions left after an interruption`);
+    const r = cli(["--circuit", "1", "--dir", SITE_DIR, "--from", DEPLOYER, "--unlocked", "--send"]);
+    ok(r.out.includes("VERIFIED"), `published and verified: ${/VERIFIED.*/.exec(r.out)?.[0]}`);
+  });
+  const n = await pub.getTransactionCount({ address: DEPLOYER });
+  const again = cli(["--circuit", "1", "--dir", SITE_DIR, "--from", DEPLOYER, "--unlocked", "--send"]);
+  ok(again.out.includes("unchanged: " + files.length) && (await pub.getTransactionCount({ address: DEPLOYER })) === n, "re-run sends nothing");
+  const stranger = cli(["--circuit", "1", "--dir", SITE_DIR, "--from", ANYONE, "--unlocked", "--send", "--fallback", "other.html"]);
+  ok(stranger.out.includes("cannot edit this site"), "refused: a stranger publishing");
+  const bindDry = cli(["--circuit", "1", "--bind", "--from", DEPLOYER]);
+  ok(bindDry.out.includes("bind 1.2.441.tape for 120 months") && bindDry.out.includes("DRY RUN"), `bind dry run: ${/DRY RUN.*/.exec(bindDry.out)?.[0]}`);
+  await cost("L3 bind 1.2.441.tape (120 months)", "deployer", DEPLOYER, async () => {
+    const r = cli(["--circuit", "1", "--bind", "--from", DEPLOYER, "--unlocked", "--send"]);
+    ok(r.out.includes("ok bind 1.2.441.tape"), "name bound");
+  });
+  ok(cli(["--circuit", "1", "--bind", "--from", DEPLOYER]).out.includes("already live"), "isLive(1.2.441.tape, container) is true");
+  const v = cli(["--circuit", "1", "--dir", SITE_DIR, "--verify"]);
+  ok(v.out.includes("VERIFIED"), `independent read-back: ${/VERIFIED.*/.exec(v.out)?.[0]}`);
+  const mine = lines.reduce((x, l) => x + l.okb, 0n);
+  console.log(`
+# launch path cost (fork of block ${block}, mainnet gas price ${gasPrice} wei)`);
+  for (const l of lines) console.log(`${l.stage.padEnd(46)} ${String(l.txs).padStart(2)} tx ${String(l.gas).padStart(10)} gas  ${formatEther(l.okb)} OKB`);
+  console.log(`total ${formatEther(mine)} OKB; deployer holds ${formatEther(okb)} OKB, ${formatUnits(bem, 8)} BEM, ${formatUnits(usdt, 6)} USDT0 -> ${mine > okb ? "SHORT by " + formatEther(mine - okb) : "left " + formatEther(okb - mine)} OKB`);
+  writeFileSync(join(WORK, "report.json"), JSON.stringify({ block, gasPrice, files: files.map((f) => [f.path, f.bytes.length, f.sha]), deployer: { okb, bem, usdt }, total: mine, lines, checks }, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2));
+  console.log(`
+REHEARSAL PASSED (launch path): ${checks.length} checks. Report: ${join(WORK, "report.json")}`);
 }
 
 async function publish() {

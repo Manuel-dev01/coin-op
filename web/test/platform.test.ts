@@ -129,3 +129,22 @@ describe("attempts", () => {
     expect(new AttemptStore(kv).list(scope)).toEqual([]);
   });
 });
+
+describe("origins (docs/DEPLOY.md §A.2)", async () => {
+  const { originInfo } = await import("../src/engine/origin");
+  it("only the lobby site and its -open twin may hold tournament runs", () => {
+    expect(originInfo("9-2-441.tapekit.org", 9, 441)).toMatchObject({ allowed: true, open: false, siteId: 9, lobby: null });
+    expect(originInfo("9-2-441-open.tapekit.org", 9, 441)).toMatchObject({ allowed: true, open: true });
+    expect(originInfo("3-2-441.tapekit.org", 9, 441)).toMatchObject({ allowed: false, lobby: "https://9-2-441.tapekit.org/" });
+    expect(originInfo("9-2-344.tapekit.org", 9, 441).allowed).toBe(false);
+    expect(originInfo("3-2-441.tapekit.org", null, 441)).toMatchObject({ allowed: false, lobby: null });
+    expect(originInfo("localhost:5199", 9, 441).allowed).toBe(true);
+    expect(originInfo("mirror.example", 9, 441)).toMatchObject({ allowed: false, lobby: "https://9-2-441.tapekit.org/" });
+    expect(originInfo("mirror.example", null, 441).allowed).toBe(true);
+  });
+  it("nothing is ever written to cookies", async () => {
+    const { readdirSync, readFileSync } = await import("node:fs");
+    const files = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(`${d}/${e.name}`) : [`${d}/${e.name}`]));
+    for (const f of files("src")) expect(readFileSync(f, "utf8"), f).not.toMatch(/document\.cookie|cookieStore/);
+  });
+});

@@ -220,7 +220,12 @@ export async function proxy(): Promise<Proxy> {
         const up = await fetch(ANVIL, { method: "POST", headers: { "content-type": "application/json" }, body });
         let text = await up.text();
         if (j.method === "eth_getLogs" && mode === "no-logs") text = JSON.stringify({ jsonrpc: "2.0", id: j.id, result: [] });
-        if (j.method === "eth_getLogs" && mode === "bad-logs") text = text.replace(/("data":"0x[0-9a-f]{900})../g, (_, a) => `${a}77`);
+        if (j.method === "eth_getLogs" && mode === "bad-logs") {
+          // flip the last nibble of every log's data (the last checkpoint of a Claimed event)
+          const r = JSON.parse(text);
+          for (const l of r.result ?? []) if (l.data?.length > 2) l.data = l.data.slice(0, -1) + (l.data.endsWith("0") ? "1" : "0");
+          text = JSON.stringify(r);
+        }
         if (j.method === "eth_call" && mode === "lying-runchunk") {
           const r = JSON.parse(text);
           // flip one bit of the returned state of every runChunk (a long answer to a call with a big gas limit)

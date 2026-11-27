@@ -17,7 +17,7 @@ import { replayToFragment, unpackInputLog } from "../engine/replay";
 import { Rpc, type Hex } from "../engine/rpc";
 import { derivePlayer, phaseOf, type Address, type Phase, type PlayerState } from "../engine/tournament";
 import { WalletError } from "../engine/wallet";
-import { chainClock, deployment, leakGuard, observeChainTime, seedBook, storageRisk, store, wallet } from "./app";
+import { chainClock, deployment, leakGuard, observeChainTime, origin, seedBook, storageRisk, store, wallet } from "./app";
 import { useWallet } from "./wallet";
 
 // ------------------------------------------------------------------ singletons
@@ -311,6 +311,7 @@ export function useAction(onDone?: () => unknown) {
 /** Re-executes the attempt, stores run and salt, returns what to commit. Nothing is sent. */
 export async function prepareCommit(ctx: TournamentCtx, attempt: Attempt): Promise<{ ok: PreparedCommit } | { error: UiError }> {
   const { a, view, account, def } = ctx;
+  if (!origin.allowed) return { error: { key: "origin.wrong" } };
   if (!account || !view.player || !def) return { error: { key: "werr.disconnected" } };
   try {
     const ok = a.flow.prepareCommit({

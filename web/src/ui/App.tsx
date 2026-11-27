@@ -75,6 +75,9 @@ export function App() {
   else if (page === "arcade") body = <Lobby />;
   else body = <Landing />;
 
+  // the landing is full-bleed with its own navigation (designs/COIN-OP Landing v2)
+  if (page === "" || page.startsWith("ld-")) return <Landing />;
+
   const on = (k: string) => (k === "arcade" ? page === "arcade" || page === "cabinet" : k === "tournaments" ? page.startsWith("tournament") : page === k);
   // the controls need the bottom of a phone screen while playing
   const immersive = page === "cabinet" || (page === "tournament" && b === "play");
@@ -97,7 +100,7 @@ export function App() {
         <button className="lang" type="button" aria-label={t("me.language")} onClick={() => setLang(lang === "en" ? "zh" : "en")}>
           <span className={lang === "en" ? "on" : ""} lang="en">EN</span><span className={lang === "zh" ? "on" : ""} lang="zh-CN">中文</span>
         </button>
-        <WalletButton onOpen={openSheet} />
+        {deployment() && <WalletButton onOpen={openSheet} />}
       </header>
       {deployment()?.local && <div className="banner warn" role="status">! {t("common.localFork")}</div>}
       {offline && <div className="banner" role="status">! {t("common.offline")}</div>}

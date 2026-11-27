@@ -9,6 +9,7 @@ import {
   backupSaved, backupText, markBackupSaved, prepareCommit, restoreBackup, useAction, useStorageRisk,
   type TournamentCtx, type UiError,
 } from "../../lib/arena";
+import { origin } from "../../lib/app";
 import { copyText, saveTextFile } from "../../lib/dom";
 import { duration, formatUnits, localTime, shortAddr } from "../../lib/format";
 import { useI18n, type MsgKey } from "../../lib/i18n";
@@ -74,6 +75,7 @@ export function BackupBox({ name, text, hash, onSaved }: { name: string; text: s
         </button>
       </div>
       <p className="small dim">{t("backup.webview")}</p>
+      <p className="small dim">{t("backup.anyOrigin")}</p>
       <label className="check">
         <input type="checkbox" disabled={!touched} onChange={(e) => e.currentTarget.checked && (markBackupSaved(hash), onSaved())} />
         <span>{t("commit.iSaved")}</span>
@@ -117,6 +119,17 @@ export function ImportBox({ ctx }: { ctx: TournamentCtx }) {
       </div>
       {msg && <p className={"small " + (msg.ok ? "ok" : "error")} role="status">{msg.ok ? "" : "✗ "}{t(msg.key)}</p>}
     </div>
+  );
+}
+
+/** Which origin's storage holds the run (docs/DEPLOY.md §A.2). */
+export function OriginLine() {
+  const { t } = useI18n();
+  return (
+    <>
+      <p className="small dim mono">{t("origin.here", { host: origin.host })}</p>
+      {origin.open && <p className="small warn">! {t("origin.open")}</p>}
+    </>
   );
 }
 
@@ -191,6 +204,7 @@ export function CommitSheet({ ctx, attempt, onClose }: { ctx: TournamentCtx; att
         </>
       )}
       <ActionStatus a={a} />
+      <OriginLine />
       {done && <p className="small">{t("claim.mustReveal", { from: localTime(ctx.view.t.end + 1n, lang), to: localTime(revealDeadline(ctx.view.t), lang) })}</p>}
       {done && <ReminderButton ctx={ctx} />}
       <button className="btn btn-quiet" type="button" onClick={onClose}>{done ? t("common.close") : t("common.cancel")}</button>
@@ -347,6 +361,7 @@ export function ClaimPanel({ ctx }: { ctx: TournamentCtx }) {
       )}
 
       <ActionStatus a={a} />
+      <OriginLine />
       {ctx.myReplay && ctx.def && <ShareOwn path={href("replay", ctx.def.id, ctx.myReplay)} />}
     </section>
   );

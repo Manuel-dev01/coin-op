@@ -12,9 +12,11 @@ import { verifierAbi } from "../src/abi";
 import { canonicalState, CALL_GAS } from "../src/chain";
 import { zeroState } from "../src/judge";
 import { RpcPool } from "../src/rpc";
-import { chips, randomLog } from "../test/helpers/claims";
+import { chips } from "../test/helpers/claims";
+import { unpackInputLog } from "@coin-op/engine/replay";
+import { hexToBytes } from "@coin-op/sim";
 
-const pool = new RpcPool({ urls: [process.argv[2] ?? "https://rpc.xlayer.tech"], chainId: 196, rps: 5 });
+const pool = new RpcPool({ urls: [process.argv[2] ?? "https://rpc.xlayer.tech"], chainId: 196, rps: 4 });
 const code = JSON.parse(readFileSync(fileURLToPath(new URL("../.cache/forge-out/ReplayVerifier.sol/ReplayVerifier.json", import.meta.url)), "utf8")).deployedBytecode.object as Hex;
 const V = "0x00000000000000000000000000000000c01109fe" as Address;
 const PROCESSOR = "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E" as Address;
@@ -22,8 +24,10 @@ const override = { [V]: { code } };
 
 console.log("block", Number(await pool.request<Hex>("eth_blockNumber", [])));
 for (const [chip, id] of [["carry", 3n], ["bitrain", 4n]] as const) {
-  const seed = chips[chip].rounds[0]!.seed;
-  const run = buildRun(chips[chip].circuit, 270, seed, randomLog(1, 270));
+  // the fixture's recorded bot round (270 ticks, all 10 chunks), from contracts/test/fixtures/cab-*.json
+  const fx = chips[chip].rounds[0]!;
+  const seed = fx.seed;
+  const run = buildRun(chips[chip].circuit, 270, seed, unpackInputLog(hexToBytes(fx.replay), fx.nTicks));
   const nState = chips[chip].circuit.info.nState;
   let state = zeroState(nState);
   let ok = 0;
@@ -49,7 +53,7 @@ for (const [chip, id] of [["carry", 3n], ["bitrain", 4n]] as const) {
 
 let max = { gas: 0, used: 0, hash: "" };
 const head = Number(await pool.request<Hex>("eth_blockNumber", []));
-const N = Number(process.env.SCAN ?? 60);
+const N = Number(process.env.SCAN ?? 30);
 for (let b = head - N; b < head; b++) {
   const block = await pool.request<{ transactions: { gas: Hex; hash: string; type: Hex; from: string }[] }>("eth_getBlockByNumber", [`0x${b.toString(16)}`, true]);
   for (const t of block.transactions) if (t.type !== "0x7e" && Number(t.gas) > max.gas) max = { gas: Number(t.gas), used: 0, hash: t.hash };

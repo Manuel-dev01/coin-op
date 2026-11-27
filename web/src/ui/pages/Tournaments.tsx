@@ -4,7 +4,7 @@ import { usePlaySession } from "../../lib/hooks";
 import {
   cabinetFor, useAction, useAttempts, useChainNow, useNetlistCheck, useStorageRisk, useTournament, useTournamentDef, useTournaments, type TournamentCtx,
 } from "../../lib/arena";
-import { deployment, store, wallet } from "../../lib/app";
+import { deployment, origin, store, wallet } from "../../lib/app";
 import { bpsPct, duration, formatUnits, localTime, windowText } from "../../lib/format";
 import { pick, useI18n, type MsgKey } from "../../lib/i18n";
 import { href } from "../../lib/router";
@@ -93,6 +93,18 @@ export function TournamentsPage() {
   );
 }
 
+/** Tournament secrets live in one origin's storage only (docs/DEPLOY.md §A.2): elsewhere, send the player to the lobby. */
+function OriginGate({ path }: { path: string }) {
+  const { t } = useI18n();
+  return (
+    <div className="card flag">
+      <p>{t("origin.wrong")}</p>
+      {origin.lobby ? <a className="btn btn-primary" href={origin.lobby + path}>{t("origin.go")}</a> : <p className="small dim">{t("origin.none")}</p>}
+      <p className="small dim mono">{t("origin.here", { host: origin.host })}</p>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------------ detail
 
 export function parseTid(s: string | undefined): bigint | null {
@@ -103,8 +115,9 @@ export function parseTid(s: string | undefined): bigint | null {
 function WithTournament({ id, children }: { id: string | undefined; children: (ctx: TournamentCtx) => JSX.Element }) {
   const { t } = useI18n();
   const tid = parseTid(id);
-  const r = useTournament(tid);
+  const r = useTournament(origin.allowed ? tid : null);
   if (!r.live) return <NotLive />;
+  if (!origin.allowed) return <OriginGate path={tid === null ? "#/tournaments" : `#/tournament/${tid}`} />;
   if (tid === null) return <p className="error">✗ {t("t.notFound")}</p>;
   if (!r.data) {
     if (r.error && /tournament failed/.test(r.error)) return <p className="error">✗ {t("t.notFound")}</p>;

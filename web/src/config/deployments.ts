@@ -73,6 +73,12 @@ export const VERIFY_TARGET = { processor: PROCESSOR, circuitId: 1n, steps: 8 } a
  * COIN-OP's own contracts. null = not deployed on mainnet yet: while `hub` or `engine` is null the app says that
  * tournaments are not live. Fill all three in after the mainnet deployment (docs/CONTRACTS.md §9).
  */
+/**
+ * DeWEB: our processor's number in the TapeOut factory (0-based, docs/DEPLOY.md §A.1) and the site id of the lobby, the
+ * one site where tournaments are played (§A.2). null until the lobby site is published.
+ */
+export const DEWEB: { processorNumber: number; lobbySiteId: number | null } = { processorNumber: 441, lobbySiteId: null };
+
 export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | null } = {
   hub: null,
   engine: null,
