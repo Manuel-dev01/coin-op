@@ -6,12 +6,14 @@ import { href, useRoute } from "../lib/router";
 import { useWalletLifecycle } from "../lib/wallet";
 import { Dots, WalletButton } from "./components/Bits";
 import { WalletSheet } from "./components/WalletSheet";
-import { About } from "./pages/About";
-import { CabinetPage } from "./pages/Cabinet";
 import { Landing } from "./pages/Landing";
-import { Lobby } from "./pages/Lobby";
-import { Proof } from "./pages/Proof";
-import { ReplayPage } from "./pages/ReplayView";
+
+// The landing is the first screen and stays in the main chunk; every other page loads when it is opened.
+const About = lazy(() => import("./pages/About").then((m) => ({ default: m.About })));
+const CabinetPage = lazy(() => import("./pages/Cabinet").then((m) => ({ default: m.CabinetPage })));
+const Lobby = lazy(() => import("./pages/Lobby").then((m) => ({ default: m.Lobby })));
+const Proof = lazy(() => import("./pages/Proof").then((m) => ({ default: m.Proof })));
+const ReplayPage = lazy(() => import("./pages/ReplayView").then((m) => ({ default: m.ReplayPage })));
 
 // The tournament code pulls in viem; it loads only when one of its screens is opened.
 const load = () => import("./pages/Tournaments");

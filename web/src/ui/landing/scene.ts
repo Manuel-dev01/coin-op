@@ -269,6 +269,8 @@ export class LandingScene {
   private io: IntersectionObserver | null = null;
   private onScroll = () => this.frame();
   private stepKey = "";
+  private frameKey = "";
+  private lab = "";
 
   constructor(refs: Refs, private readonly br: CabinetDef, private readonly ca: CabinetDef, private text: LandingText, private readonly rm: boolean) {
     this.R = refs;
@@ -478,6 +480,10 @@ export class LandingScene {
     const total = st.offsetHeight - H;
     const p = Math.max(0, Math.min(1, -rect.top / total));
     this.p = p;
+    // Nothing moves between scroll steps except the loupe and the turning wafer: skip the style pass then.
+    const frameKey = `${p}:${W}:${H}`;
+    if (frameKey === this.frameKey && !(ss(0.15, 0.19, p) > 0.01 && ss(0.28, 0.31, p) < 0.99) && ss(0.76, 0.83, p) <= 0.01) return;
+    this.frameKey = frameKey;
     const s = (a: number, b: number) => ss(a, b, p);
     const Lo = layout(W, H), desk = W >= 860;
     const segs = [[0.05, 0.15], [0.3, 0.35], [0.53, 0.58], [0.74, 0.81]] as const;
@@ -492,7 +498,11 @@ export class LandingScene {
     this.sr = r;
     const sc = R.scr!;
     Object.assign(sc.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", right: "auto", bottom: "auto", gap: Math.max(1, Math.min(r.w, r.h) * 0.012) + "px" });
-    sc.style.setProperty("--lab", String(0.55 * (1 - s(0.04, 0.1))));
+    const lab = String(0.55 * (1 - s(0.04, 0.1)));
+    if (lab !== this.lab) {
+      this.lab = lab; // a custom property restyles all 64 labels, so only when it changes
+      sc.style.setProperty("--lab", lab);
+    }
     const fade = 1 - s(0.77, 0.82);
     sc.style.opacity = String(fade);
     const bo = s(0.06, 0.14) * fade, pad = Math.max(6, r.w * 0.05);

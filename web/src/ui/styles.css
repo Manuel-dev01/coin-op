@@ -5,7 +5,9 @@
  */
 @font-face { font-family: "Coinop Sans"; src: url("./fonts/sans-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Coinop Sans"; src: url("./fonts/sans-600.woff2") format("woff2"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Coinop Mono"; src: url("./fonts/mono-500.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+@font-face { font-family: "Coinop Sans"; src: url("./fonts/sans-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Coinop Mono"; src: url("./fonts/mono-500.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "Coinop Mono"; src: url("./fonts/mono-600.woff2") format("woff2"); font-weight: 600 700; font-display: swap; }
 @font-face { font-family: "Coinop Pixel"; src: url("./fonts/pixel-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 
 :root {
