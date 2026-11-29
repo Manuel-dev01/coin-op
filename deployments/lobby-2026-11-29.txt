@@ -76,3 +76,41 @@ L3 bind:
   ok putFile assets/WalletSheet-BplcCC5D.js (chunk 1/1)  gas 1075035  0xd1bfb8ed13833faef052bf5f0a09be8c1ce322ba9088d59f9c8933fd6b22ef94
   ok putFile index.html (chunk 1/1)  gas 281295  0xdd9521cc3c99ee9bb6ebe7ea6eb3c28a4e19e331fe33b170a6e9410f49f32cd7
 VERIFIED at block 77218174: 26 files, 537592 bytes, every byte and sha256 matches
+
+# Republish 2026-11-29 (all app screens, commit 11f8473)
+  ok putFile assets/About-W8Xr_7z1.js (chunk 1/1)  gas 410892  0xfe90a1451435443bcd407bed1a0f40bea82aeb26bafd45295e5c574587af62eb
+  ok putFile assets/app-COXhyf_K.js (chunk 1/1)  gas 3706957  0xd03da0544f6a04f11a519e94ebe84e3bc00b56ab423a0a647cf5f14392e6844d
+  ok putFile assets/arena-Bz3J2U4b.js (chunk 1/2)  gas 5492112  0x4f8fd91c9c80b44ffd840d93c83d072faca0b4f019d3dcacb9280f43f521a04c
+  ok appendChunk assets/arena-Bz3J2U4b.js (chunk 2/2)  gas 299504  0x118b93d5d5145719e603f9815300621db04b39072107bc1f2e7bf9eb554363c4
+  ok putFile assets/Bits-9gFiv_Ln.js (chunk 1/1)  gas 665473  0x3e427d850ac35799a9325f131e17e9a27b4da9440043653841b8828adb0287de
+  ok putFile assets/Cabinet-Bt5Ngoln.js (chunk 1/1)  gas 3420010  0x3cdd2806878c02da17ca50225652466f756ca5da7ff3382307db83cc3aad9dea
+  ok putFile assets/Create-DbPnZlfU.js (chunk 1/1)  gas 1191573  0x9bd782c92dec1d5e96cddef5de2fb4b38bfddba3d2f48b2be36200813c7b3b22
+  ok putFile assets/hooks-CkA1ZWbu.js (chunk 1/1)  gas 1423337  0x2d95c268260a100a69d733542132d79528275f8055fc81bb360e8e700788e152
+  ok putFile assets/index-DGtc8WOr.js (chunk 1/14)  gas 5492112  0xaedc33b240aeffa551b62cd8c32b4b9e3f1c6c9acdcc83a127ad6606e1b49c9c
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 2/14)  gas 5366639  0x5464b866fa495a2473ca3b6f0b2d24c8f7f53081e8e6b64b0708a21b41900ad5
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 3/14)  gas 5366639  0xacc6af85e8333bedbf2fee53967b7dee0ff946c9b0fcfa7a6004644963366831
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 4/14)  gas 5366639  0x6e56a3b8dbdafab4ae479dd406f767b57cc0c4a3abed91bbd1f2ae8ea6753d38
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 5/14)  gas 5366639  0x595ecfc80debfda8919e466fc5089f8e239452503197862003e97e396c8ffca7
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 6/14)  gas 5366639  0x13d40cc1ae7682c0a109188e5837c77fcff21f18dd1b5ccbc71054b1b54e7b02
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 7/14)  gas 5366639  0x251142147014cf3c4ee297c05bf701eb41e777fe2a175575dcee421b116c66b2
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 8/14)  gas 5366639  0x83a7ce0914ba5fa5238d75c48a5960b12708565ef63c73e8629174acc1c07ebd
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 9/14)  gas 5366639  0x1849cc69ae9727234df421965aa632660f61799d28339cbe4ff36a548361b8d3
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 10/14)  gas 5366639  0xc5d47eff5eb0dc14d5ca6132d0509afcae50ffb96bab7cee6efa79ba8ff99618
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 11/14)  gas 5366639  0xbbe24d7439f1d33577a739b963decc5100c851fd2771613a0037d63d7de563ca
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 12/14)  gas 5366639  0xb932b078f430474a379157e48836f1447f3e49a1f1b9d00613fa1b3702d25861
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 13/14)  gas 5366639  0xe6dc8d2752583195a063194fd83ea3d33a9b85b5cf9b47c0c4ec356827369386
+  ok appendChunk assets/index-DGtc8WOr.js (chunk 14/14)  gas 213974  0xea15e48f465d15c41cbedb31f7e885169953bf5ddbf3c70f3b907522091125ac
+  ok putFile assets/index-x-wEn5Df.css (chunk 1/1)  gas 3617989  0xb11e632c81bf1f9f5c18b2e361f7b707ffcb869e0df67ff53ab8dc942046401c
+  ok putFile assets/kit-BI1whWRZ.js (chunk 1/1)  gas 1013602  0x136e8dfecd5e3b0a9370da17dd2e53bb6ffc96290472cde75fb599483a85fbc6
+  ok putFile assets/Lobby-BSpZ4fne.js (chunk 1/1)  gas 1983558  0x71632b47f782ee0460701ae1f03f463ab9538ec2cb873609dd30ec2638517f3f
+  ok putFile assets/Proof-CuwUcxbm.js (chunk 1/1)  gas 2227565  0xc4e4d67f0465163d9e54343ec0a9b6252e34f5b0d7accc985a1af4b0f1e46ed0
+  ok putFile assets/ReplayView-Dan7vJQ1.js (chunk 1/1)  gas 3243287  0x7962963ae2d6b5fa0ae5aea74f17c05eac1ca5074819a89df8e8426311df9b28
+  ok putFile assets/Sponsor-DzdA3DD3.js (chunk 1/1)  gas 1502406  0x1a18a176f4cb4f793e8f2ced0c066bf93fdeef394c49dc66dcc6d1b476c57073
+  ok putFile assets/Tournaments-BOpHYd8a.js (chunk 1/3)  gas 5492184  0x5a72a748183a924dd3fa13812c77dc4d629fa9640efff85e4bdccf8f7b7ba523
+  ok appendChunk assets/Tournaments-BOpHYd8a.js (chunk 2/3)  gas 5366711  0xf870f70377f5c2bc57b5ea36f1c4b855181f9f0d6263e8fc889ee1b6a0d6bce7
+  ok appendChunk assets/Tournaments-BOpHYd8a.js (chunk 3/3)  gas 324972  0x1287423e158b5ce25c1b30d24f4b52aa38df26e253c67182a404ca8d90ee9e8f
+  ok putFile assets/verify-BgBRLVrh.js (chunk 1/1)  gas 805854  0xbccd37c7283c1a6b112c1ab0a801d4d89d6f5d871dcedbca1b5e47447c30e58f
+  ok putFile assets/wallet-ehnRedVB.js (chunk 1/1)  gas 416349  0xe3f6a5e9c107d50de880a1811e826363d5fc720f8159753c3079741ae33ddc7f
+  ok putFile assets/WalletSheet-1Nm3MFE4.js (chunk 1/1)  gas 1317925  0x03f09cd5d5a98a33ec0c9092e986bc9fc39856751ec838314cf40e8627af5893
+  ok putFile index.html (chunk 1/1)  gas 281283  0x9ce8c0cacca1874f759ef8a530a2465a341a8c0f90d5e06dac191372cec48708
+VERIFIED at block 77220242: 28 files, 577144 bytes, every byte and sha256 matches
