@@ -99,10 +99,10 @@ describe("claim states render, in both languages", () => {
   const cases: [string, TournamentCtx, string][] = [
     ["committed", ctxAt(1500n), "claim.committed"],
     ["committed elsewhere", ctxAt(1500n, { hasRun: false }), "claim.notHere"],
-    ["revealOpen", ctxAt(END + 1n), "claim.revealOpen"],
+    ["revealOpen", ctxAt(END + 1n), "claimT.revealOpen"],
     ["revealOpen without the run", ctxAt(END + 1n, { hasRun: false }), "backup.import"],
     ["missedReveal", ctxAt(END + 601n), "claim.missed"],
-    ["revealed", ctxAt(END + 601n, { revealed: true }), "claim.unverified"],
+    ["revealed", ctxAt(END + 601n, { revealed: true }), "claimT.revealed"],
     ["invalidated", ctxAt(END + 601n, { revealed: true, invalid: true }), "claim.invalid"],
     ["awaitingFinalize", ctxAt(CD + 1n, { revealed: true }), "claim.finalize"],
     ["notRanked", ctxAt(CD + 1n, { revealed: true, finalized: true }), ""],
@@ -138,7 +138,7 @@ describe("without a deployment", () => {
     const noop = () => {};
     for (const el of [h(TournamentsPage), h(TournamentPage, { id: "1", onConnect: noop }), h(TournamentPlayPage, { id: "1", onConnect: noop })])
       expect(render(el)).toContain(DICT.en["t.notLive"]);
-    expect(render(h(MePage, { onConnect: noop }))).toContain(DICT.en["t.notLiveBody"]);
+    expect(render(h(MePage, { onConnect: noop }))).toContain(DICT.en["me.launchBody"]);
     expect(render(h(Lobby))).toContain(DICT.en["t.notLive"]);
     expect(render(h(Landing))).toContain(DICT.en["t.notLiveBody"]);
     expect(render(h(CabinetPage, { def, seedParam: "5" }))).toContain("CARRY");

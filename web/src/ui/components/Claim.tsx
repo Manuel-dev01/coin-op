@@ -179,10 +179,10 @@ export function CommitSheet({ ctx, attempt, onClose }: { ctx: TournamentCtx; att
     <Sheet onClose={onClose} label={t("commit.title")}>
       <span style={{ ...LABEL, color: done ? "#7ee2a8" : "#ffb547" }}>{done ? `✓ ${t("claim.s.commit").toUpperCase()}` : t("sheet.step2")}</span>
       <div style={S("display:flex;justify-content:space-between;align-items:flex-end;gap:12px")}>
-        <span style={S("font-weight:600;font-size:22px;line-height:1.25")}>{done ? t("claim.committed") : t("commit.title")}</span>
+        <span style={S("font-weight:600;font-size:22px;line-height:1.25")}>{done ? t("claimT.committed") : t("commit.title")}</span>
         <span style={S("font:400 30px 'Silkscreen',monospace;color:#ffb547")}>{String(attempt.score).padStart(3, "0")}</span>
       </div>
-      {!done && <div style={S("font-size:15px;line-height:1.55;color:#cfc6b6")}>{t("commit.body")}</div>}
+      <div style={S("font-size:15px;line-height:1.55;color:#cfc6b6")}>{done ? t("claim.committed") : t("commit.body")}</div>
       <StorageNotice />
       <ErrorLine e={err} />
       {p && (
