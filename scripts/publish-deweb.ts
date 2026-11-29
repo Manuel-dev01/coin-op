@@ -15,7 +15,7 @@
  * never get an index.html that points at missing files.
  */
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -136,7 +136,9 @@ export function loadDir(dir: string): LocalFile[] {
   const walk = (d: string) => {
     for (const n of readdirSync(d).sort()) {
       const f = join(d, n);
-      if (statSync(f).isDirectory()) {
+      const entry = lstatSync(f);
+      if (entry.isSymbolicLink()) throw new Error(`linked file or directory is not publishable: ${f}`);
+      if (entry.isDirectory()) {
         walk(f);
         continue;
       }

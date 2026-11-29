@@ -140,9 +140,11 @@ describe("never verified on doubt", () => {
     expect(alerts()).toMatch(/cannot read the chain/);
   });
 
-  it("a receipt on disk for another commitment, or a damaged one, is not trusted", async () => {
+  it.each(["WrongScore", "BadCheckpoint"] as const)("a receipt on disk for another commitment, or a damaged one, is not trusted (%s)", async (kind) => {
     const c = new FakeChain("carry");
-    const bad = forge(chips.carry.circuit, SEED, good.carry!, "WrongScore");
+    const bad = forge(chips.carry.circuit, SEED, good.carry!, kind);
+    // The forgery helper also raises the score; isolate the commitment comparison here.
+    if (kind === "BadCheckpoint") bad.score = good.carry!.score;
     c.add(good.carry!, SEED);
     await tower(c).pass();
     const f = join(new Store(dir, 196, HUB).receiptsDir, "claim-1.json");

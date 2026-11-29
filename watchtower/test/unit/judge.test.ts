@@ -112,6 +112,11 @@ describe.each(CHIPS)("%s", (chip) => {
     expect(() => checkShape({ ...asExecuted(circuit, 3, [], 1), inputsPacked: "0x10" }, round(3))).toThrow(/padding/);
     expect(() => judgeSim(circuit, run, { ...round(3), nState: 5 })).toThrow(MalformedClaim);
   });
+
+  it("rejects an overlong replay even when its byte and checkpoint counts are consistent", () => {
+    const overlong = asExecuted(circuit, 3, [], MAX + 1);
+    expect(() => checkShape(overlong, round(3))).toThrow(/nTicks/);
+  });
 });
 
 it("selfCheck notices a judge that says the wrong thing", () => {

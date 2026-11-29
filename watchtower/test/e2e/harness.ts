@@ -13,6 +13,7 @@ import { createPublicClient, encodeAbiParameters, encodeDeployData, encodeFuncti
 import { hashRun, newSalt, type RevealArgs, type Run } from "@coin-op/engine/claim";
 import { hubAbi } from "../../src/abi";
 import { sleep } from "../../src/rpc";
+import { lieAboutChunk } from "../helpers/rpc-lie";
 
 export const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 export const WT = fileURLToPath(new URL("../../", import.meta.url));
@@ -230,8 +231,7 @@ export async function proxy(): Promise<Proxy> {
           const r = JSON.parse(text);
           // flip one bit of the returned state of every runChunk (a long answer to a call with a big gas limit)
           if (typeof r.result === "string" && r.result.length > 500 && j.params[0].gas) {
-            const at = r.result.length - 200;
-            r.result = r.result.slice(0, at) + (r.result[at] === "1" ? "0" : "1") + r.result.slice(at + 1);
+            r.result = lieAboutChunk(r.result);
             text = JSON.stringify(r);
           }
         }

@@ -300,6 +300,12 @@ export class LandingScene {
       this.wCA = w.ca;
     }
     this.info("br", "");
+    if (this.rm) {
+      // The hero has a StaticScene; draw the two lower cabinet cards once too.
+      this.visLower = { a: true, b: true };
+      this.tick();
+      return;
+    }
     if (typeof IntersectionObserver !== "undefined") {
       this.io = new IntersectionObserver((es) => {
         for (const e of es) {
