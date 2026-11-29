@@ -1,11 +1,11 @@
-/** Run the Proof page's live verification from the command line (read-only eth_call).  tsx scripts/verify-live.ts [steps] */
+/** Run the Proof page's live verification from the command line (read-only eth_call).  tsx scripts/verify-live.ts [steps] [circuitId] */
 import { CHAIN, VERIFY_TARGET } from "../src/config/deployments";
 import { verifyCircuitOnchain } from "../src/engine/verify";
 
 const r = await verifyCircuitOnchain({
   rpc: CHAIN.rpc,
   processor: VERIFY_TARGET.processor,
-  circuitId: VERIFY_TARGET.circuitId,
+  circuitId: process.argv[3] ? BigInt(process.argv[3]) : VERIFY_TARGET.circuitId,
   steps: Number(process.argv[2] ?? VERIFY_TARGET.steps),
   delayMs: 250,
 });

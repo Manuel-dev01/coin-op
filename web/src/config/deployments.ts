@@ -75,9 +75,9 @@ export const VERIFY_TARGET = { processor: PROCESSOR, circuitId: 1n, steps: 8 } a
  */
 /**
  * DeWEB: our processor's number in the TapeOut factory (0-based, docs/DEPLOY.md §A.1) and the site id of the lobby, the
- * one site where tournaments are played (§A.2). null until the lobby site is published.
+ * one site where tournaments are played (§A.2). The lobby is circuit #1: https://1-2-441.tapekit.org/ (1.2.441.tape).
  */
-export const DEWEB: { processorNumber: number; lobbySiteId: number | null } = { processorNumber: 441, lobbySiteId: null };
+export const DEWEB: { processorNumber: number; lobbySiteId: number | null } = { processorNumber: 441, lobbySiteId: 1 };
 
 export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | null } = {
   hub: null,

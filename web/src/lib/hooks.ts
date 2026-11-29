@@ -40,7 +40,7 @@ export function usePlaySession(def: CabinetDef, seed: number, onOver?: (s: Snaps
 }
 
 /** Re-executes a replay once, then exposes a playhead (0 = reset tick) with play/pause at the cabinet's tickHz. */
-export function useReplayPlayer(def: CabinetDef, replay: Replay) {
+export function useReplayPlayer(def: CabinetDef, replay: Replay, speed = 1) {
   const circuit = useMemo(() => circuitFor(def), [def]);
   const run: RunResult = useMemo(() => runReplay(circuit, def.maxTicks, replay.seed, replay.log, true), [circuit, def, replay]);
   const last = run.history.length - 1;
@@ -52,7 +52,7 @@ export function useReplayPlayer(def: CabinetDef, replay: Replay) {
     if (!playing) return;
     if (tRef.current >= last) setT(0);
     const h = startLoop({
-      hz: def.tickHz,
+      hz: def.tickHz * speed,
       onTick: () => {
         const next = Math.min(tRef.current + 1, last);
         tRef.current = next;
@@ -65,7 +65,7 @@ export function useReplayPlayer(def: CabinetDef, replay: Replay) {
       onFrame: () => {},
     });
     return () => h.stop();
-  }, [playing, last, def.tickHz]);
+  }, [playing, last, def.tickHz, speed]);
   const rec = run.history[Math.min(t, last)]!;
   const signals = useMemo(() => signalsAt(circuit, rec), [circuit, rec]);
   return { circuit, run, t, setT: (v: number) => setT(Math.max(0, Math.min(last, v))), last, playing, setPlaying, rec, signals };

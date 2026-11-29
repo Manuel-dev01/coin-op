@@ -148,3 +148,17 @@ describe("origins (docs/DEPLOY.md §A.2)", async () => {
     for (const f of files("src")) expect(readFileSync(f, "utf8"), f).not.toMatch(/document\.cookie|cookieStore/);
   });
 });
+
+describe("the published lobby", async () => {
+  const { originInfo } = await import("../src/engine/origin");
+  const { DEWEB } = await import("../src/config/deployments");
+  it("is circuit #1 on processor 441, and only it (and its -open twin) may hold tournament runs", () => {
+    expect(DEWEB).toEqual({ processorNumber: 441, lobbySiteId: 1 });
+    const at = (h: string) => originInfo(h, DEWEB.lobbySiteId, DEWEB.processorNumber);
+    expect(at("1-2-441.tapekit.org")).toMatchObject({ allowed: true, open: false, siteId: 1 });
+    expect(at("1-2-441-open.tapekit.org")).toMatchObject({ allowed: true, open: true, siteId: 1 });
+    expect(at("3-2-441.tapekit.org")).toMatchObject({ allowed: false, lobby: "https://1-2-441.tapekit.org/" });
+    expect(at("11-2-441.tapekit.org").allowed).toBe(false);
+    expect(at("1-2-4410.tapekit.org").allowed).toBe(false);
+  });
+});

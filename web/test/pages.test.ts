@@ -26,3 +26,38 @@ describe("pages render", () => {
     expect(render(h(ReplayPage, { def, fragment: "zz" }))).toContain("could not be decoded");
   });
 });
+
+describe("launch screens (App 1-3 designs)", async () => {
+  const { CabinetInfo } = await import("../src/ui/pages/Cabinet");
+  const { DICT } = await import("../src/lib/i18n");
+  const { circuitFor } = await import("../src/engine/cabinet");
+  const br = cabinets.find((c) => c.id === "bit-rain")!;
+  const ca = cabinets.find((c) => c.id === "carry")!;
+  it("cabinet facts come from the bundled netlist and config", () => {
+    for (const d of [br, ca]) {
+      const info = circuitFor(d).info;
+      const html = render(h(CabinetInfo, { def: d }));
+      expect(html).toContain(`${info.gateCount - info.nState} NAND`);
+      expect(html).toContain(`${info.nState} LATCH`);
+      expect(html).toContain(`#${d.onchain!.circuitId}`);
+      expect(html).toContain(DICT.en["common.soon"]); // tournament entry is not offered at launch
+    }
+  });
+  it("lobby says tournaments are coming soon and shows no sample numbers", () => {
+    const html = render(h(Lobby));
+    expect(html).toContain(DICT.en["t.notLive"]);
+    expect(html).not.toMatch(/SAMPLE|— USDT|—h —m/);
+    expect(html).toContain("#/cabinet/bit-rain");
+  });
+  it("play screen starts in the ready state, practice only, no game-over sheet", () => {
+    const html = render(h(CabinetPage, { def: br, seedParam: "4660" }));
+    expect(html).toContain(DICT.en["play.practiceBanner"]);
+    expect(html).toContain(DICT.en["play.hintStart"]);
+    expect(html).not.toContain('role="dialog"');
+  });
+  it("a replay says it was re-run locally, never verified on chain", () => {
+    const html = render(h(ReplayPage, { def: br, fragment: replayToFragment({ seed: 4660, log: [1, 2, 0, 0] }) }));
+    expect(html).toContain(DICT.en["replay.rerun"]);
+    expect(html).not.toMatch(/VERIFIED/);
+  });
+});

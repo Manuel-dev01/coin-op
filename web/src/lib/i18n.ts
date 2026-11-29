@@ -2,6 +2,7 @@
  * EN/中文 dictionary. `en` defines the key set; `zh` must have exactly the same keys (enforced by the type and
  * by test/i18n.test.ts). Use {name} placeholders for interpolation.
  */
+import { appEn, appZh } from "./i18n.app";
 import { arenaEn, arenaZh } from "./i18n.arena";
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -9,6 +10,7 @@ export type Lang = "en" | "zh";
 
 const en = {
   ...arenaEn,
+  ...appEn,
   "nav.replay": "Replay",
   "nav.proof": "Proof",
   "nav.about": "About",
@@ -107,6 +109,7 @@ export type MsgKey = keyof typeof en;
 
 const zh: Record<MsgKey, string> = {
   ...arenaZh,
+  ...appZh,
   "nav.replay": "回放",
   "nav.proof": "证明",
   "nav.about": "关于",
