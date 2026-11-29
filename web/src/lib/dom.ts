@@ -1,5 +1,6 @@
 /** Small DOM helpers that work in mobile in-app browsers (OKX Wallet webview) as well as desktop. */
 import type { DieTheme } from "../engine/dieshot";
+import { getSettings } from "./settings";
 
 /** Clipboard with a fallback for webviews that block navigator.clipboard. */
 export async function copyText(text: string): Promise<boolean> {
@@ -27,8 +28,9 @@ export async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** The OS setting, or the player's override in Settings (lib/settings.ts). */
 export const reducedMotion = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  typeof window !== "undefined" && (getSettings().motion === "reduce" || !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
 /** Offer a text file to save. Some in-app browsers ignore this: always show a copy button next to it. */
 export function saveTextFile(name: string, text: string, type: string): boolean {

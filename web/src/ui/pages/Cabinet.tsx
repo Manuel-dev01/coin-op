@@ -16,6 +16,7 @@ import { practiceShareable, useShareGuard } from "../../lib/share";
 import { S } from "../landing/css";
 import { disabledBtn, factsOf, Grid8, LABEL, primaryBtn, quietBtn, secondaryBtn, themeOf, useAttract, type GridHandle } from "../app/kit";
 import { DemoBadge } from "../components/Bits";
+import { useSettings } from "../../lib/settings";
 import { LangPill } from "../app/Shell";
 
 // ------------------------------------------------------------------ 02 · detail
@@ -104,7 +105,7 @@ const PADS: { b: ButtonName; key: "left" | "right" | "a" | "b"; glyph: string; n
   { b: "A", key: "a", glyph: "A", name: "A" },
 ];
 
-function Pads({ def, onDown, onUp }: { def: CabinetDef; onDown: (b: ButtonName) => void; onUp: (b: ButtonName) => void }) {
+function Pads({ def, haptics, onDown, onUp }: { def: CabinetDef; haptics: boolean; onDown: (b: ButtonName) => void; onUp: (b: ButtonName) => void }) {
   const { lang } = useI18n();
   const th = themeOf(def);
   const [held, setHeld] = useState(0);
@@ -115,7 +116,7 @@ function Pads({ def, onDown, onUp }: { def: CabinetDef; onDown: (b: ButtonName) 
     const down = (e: PointerEvent<HTMLButtonElement>) => {
       e.preventDefault();
       e.currentTarget.setPointerCapture?.(e.pointerId);
-      if (navigator.vibrate && used) navigator.vibrate(10);
+      if (haptics && used && navigator.vibrate) navigator.vibrate(10);
       onDown(p.b);
       setHeld((h) => h | (1 << i));
     };
@@ -149,13 +150,29 @@ function Pads({ def, onDown, onUp }: { def: CabinetDef; onDown: (b: ButtonName) 
 }
 
 export function CabinetPage({ def, seedParam }: { def: CabinetDef; seedParam: string | null }) {
-  const { t, lang } = useI18n();
-  const th = themeOf(def);
+  const { t } = useI18n();
   const urlSeed = parseSeed(seedParam);
   const seed = useMemo(() => urlSeed ?? randomSeed(), [urlSeed, def.id]);
-  const { session, snap } = usePlaySession(def, seed);
+  return (
+    <PlayScreen def={def} seed={seed} tag={t("play.practiceTag")} banner={def.demo ? t("cab.demoWarn") : t("play.practiceBanner")} quit={href("arcade")}
+      over={(session, snap) => <GameOver def={def} session={session} snap={snap} />} />
+  );
+}
+
+type Session = ReturnType<typeof usePlaySession>["session"];
+type Snap = ReturnType<typeof usePlaySession>["snap"];
+
+/** App 1 · 03: HUD, bezel screen, pads; `over` renders the sheet when the round ends. Used by practice and tournaments. */
+export function PlayScreen({ def, seed, tag, banner, quit, over, onOver }: {
+  def: CabinetDef; seed: number; tag: string; banner: string; quit: string;
+  over: (session: Session, snap: Snap) => ReactNode; onOver?: (snap: Snap) => void;
+}) {
+  const { t, lang } = useI18n();
+  const th = themeOf(def);
+  const settings = useSettings();
+  const { session, snap } = usePlaySession(def, seed, onOver);
   const grid = useRef<GridHandle>(null);
-  const [sound, setSound] = useState(true);
+  const [sound, setSound] = useState(settings.sound);
   const cell = useCell();
 
   useEffect(() => {
@@ -179,41 +196,42 @@ export function CabinetPage({ def, seedParam }: { def: CabinetDef; seedParam: st
     return () => removeEventListener("keydown", k);
   }, [session]);
 
-  const over = snap.phase === "over";
+  const renderOver = over;
+  const ended = snap.phase === "over";
   const secs = Math.max(0, Math.ceil((def.maxTicks - snap.tick) / def.tickHz));
   const lives = snap.out.lives;
-  const msg = snap.phase === "ready" ? t("play.hintStart") : over ? `${t("cab.over")}` : t("play.hintMove");
+  const msg = snap.phase === "ready" ? t("play.hintStart") : ended ? `${t("cab.over")}` : t("play.hintMove");
   return (
     <div style={{ ...S("min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 30%,#1c1811 0%,#100e0b 70%);max-width:520px;margin:0 auto;width:100%;position:relative") }}>
       <div style={S("display:flex;justify-content:space-between;align-items:center;padding:12px 16px 4px")}>
-        <a href={href("arcade")} style={S("font-size:14px;color:#a89f8f;text-decoration:none;min-height:44px;display:flex;align-items:center")}>✕ {t("play.quit")}</a>
+        <a href={quit} style={S("font-size:14px;color:#a89f8f;text-decoration:none;min-height:44px;display:flex;align-items:center")}>✕ {t("play.quit")}</a>
         <div style={S("display:flex;gap:8px;align-items:center")}>
           <button type="button" aria-pressed={sound} aria-label={t("cab.sound")} onClick={() => setSound((s) => !s)} style={{ ...S("width:36px;height:36px;border-radius:10px;background:#1a1712;display:flex;align-items:center;justify-content:center;font-size:15px;border:0;cursor:pointer"), color: sound ? "#f3ecdf" : "#5c5446" }}>{sound ? "♪" : "✕"}</button>
-          <span style={{ ...S("font:600 11px 'IBM Plex Mono',monospace;background:#2a2318;border-radius:999px;padding:0 10px;display:flex;align-items:center;height:28px"), color: th.col }}>{t("play.practiceTag")}</span>
+          <span style={{ ...S("font:600 11px 'IBM Plex Mono',monospace;background:#2a2318;border-radius:999px;padding:0 10px;display:flex;align-items:center;height:28px"), color: th.col }}>{tag}</span>
         </div>
       </div>
-      <div style={S("margin:6px 16px 0;background:#1a1712;border-radius:10px;padding:8px 12px;font-size:12px;color:#cfc6b6;text-align:center")}>{def.demo ? t("cab.demoWarn") : t("play.practiceBanner")}</div>
+      <div style={S("margin:6px 16px 0;background:#1a1712;border-radius:10px;padding:8px 12px;font-size:12px;color:#cfc6b6;text-align:center")}>{banner}</div>
       <div style={S("display:flex;justify-content:space-between;padding:16px 26px 8px;font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>
         <div style={S("display:flex;flex-direction:column;gap:2px")}>{t("cab.score").toUpperCase()}<span style={S("font:400 24px 'Silkscreen',monospace;color:#f3ecdf")}>{String(snap.out.score).padStart(3, "0")}</span></div>
         <div style={S("display:flex;flex-direction:column;gap:2px;align-items:center")}>{t("cab.lives").toUpperCase()}<span aria-label={String(lives)} style={{ ...S("font:400 24px 'Silkscreen',monospace;letter-spacing:2px"), color: th.col }}>{"■".repeat(lives) + "□".repeat(Math.max(0, 3 - lives))}</span></div>
         <div style={S("display:flex;flex-direction:column;gap:2px;align-items:flex-end")}>{t("cab.time").toUpperCase()}<span style={S("font:400 24px 'Silkscreen',monospace;color:#f3ecdf")}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span></div>
       </div>
-      <div style={{ margin: "4px auto 0", padding: 14, borderRadius: 18, background: th.bezel, boxShadow: `inset 0 0 0 2px ${th.bezelBd},inset 0 0 40px ${th.glow.replace(".7", ".06")}`, position: "relative", opacity: over ? 0.35 : 1 }}>
+      <div style={{ margin: "4px auto 0", padding: 14, borderRadius: 18, background: th.bezel, boxShadow: `inset 0 0 0 2px ${th.bezelBd},inset 0 0 40px ${th.glow.replace(".7", ".06")}`, position: "relative", opacity: ended ? 0.35 : 1 }}>
         <Grid8 ref={grid} def={def} cell={`${cell}px`} gap={4} radius="6px" fade label={pick(lang, def.name)} />
         <div style={S("position:absolute;inset:0;border-radius:18px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none")} />
       </div>
       <div aria-live="polite" style={S("text-align:center;font:500 11px 'IBM Plex Mono',monospace;color:#938a7a;margin-top:10px;min-height:16px")}>{msg}</div>
       <div style={S("margin-top:auto;padding-top:16px")}>
-        <Pads def={def} onDown={(b) => (begin(), session.sfx.unlock(), session.latch.down(b))} onUp={(b) => session.latch.up(b)} />
+        <Pads def={def} haptics={settings.haptics} onDown={(b) => (begin(), session.sfx.unlock(), session.latch.down(b))} onUp={(b) => session.latch.up(b)} />
       </div>
-      {over && <GameOver def={def} session={session} snap={snap} />}
+      {ended && renderOver(session, snap)}
     </div>
   );
 }
 
 // ------------------------------------------------------------------ 04 · game over (practice)
 
-function GameOver({ def, session, snap }: { def: CabinetDef; session: ReturnType<typeof usePlaySession>["session"]; snap: ReturnType<typeof usePlaySession>["snap"] }) {
+function GameOver({ def, session, snap }: { def: CabinetDef; session: Session; snap: Snap }) {
   const { t } = useI18n();
   const th = themeOf(def);
   const [copied, setCopied] = useState(false);
