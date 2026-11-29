@@ -1,6 +1,6 @@
 # COIN-OP watchtower
 
-Status (2026-11-27): built and tested on mocks and on an anvil fork of X Layer with the real chips. **Never run against
+Status (2026-11-29): built and tested on mocks and on an anvil fork of X Layer with the real chips. **Never run against
 mainnet contracts, because ours are not deployed. It has sent no mainnet transaction.** Prize tournaments have moved to a
 later promotion, so the launch does not depend on it. Code: `watchtower/`.
 
@@ -74,15 +74,55 @@ pnpm coinop challenge <claimId> [--send] [--from-chain]
 ## 3. Tests
 | Command | What | Result (2026-11-27) |
 |---|---|---|
-| `pnpm test` | unit: judge on both real chips (fixture rounds, 60 random games, each forgery at three seeds, chunk edges, malformed shapes), MOCK TAP contract checkpoints, RPC failover, Claimed-event and circuit checks, the tower on a MOCK hub (all verdicts, dry run, disagreement, missing data, restarts, deadlines, keeper, allowlist, broken judges), the status server, key redaction, the lock | **98/98 pass** (46 s) |
+| `pnpm test` | unit: judge on both real chips (fixture rounds, 60 random games, each forgery at three seeds, chunk edges, malformed shapes), MOCK TAP contract checkpoints, RPC failover, Claimed-event and circuit checks, the tower on a MOCK hub (all verdicts, dry run, disagreement, missing data, restarts, deadlines, keeper, allowlist, broken judges), the status server, key redaction, the lock | **102/102 pass** (47 s, 2026-11-29) |
 | `pnpm test:e2e` | anvil fork of X Layer on port 8548, our three contracts deployed there, CARRY (#3) and BIT RAIN (#4) listed from the real processor, two USDT0 tournaments (revealWindow 21600, maxTicks 270, bond 0.001), each with 2 honest claims and one fake per verdict. The CLI runs as a separate process through two failure-injecting proxies | see §3.1 |
-| `pnpm test:mutants` | 46 deliberate one-line breaks of the watchtower; the unit tests must catch each | see §3.2 |
+| `pnpm test:mutants` | 45 deliberate one-line breaks of the watchtower; the unit tests must catch each | see §3.2 |
 
 ### 3.1 E2E
-RESULT_E2E
+**27/27 pass** (testing pass of 2026-11-28, `docs/TEST_REPORT_CODEX.md`, run with `--bail=0`, exit 0).
+- **Covered:** dry run (honest verified, every fake proven, nonce unchanged); `coinop verify` exit codes;
+  every eth_call ≤ 50M gas; and one bad endpoint (500, 429, empty logs, corrupted logs) with failover.
+- **All endpoints bad:** for 500/429, loud, then it recovers without a restart; empty or corrupted logs leave the
+  claim NOT verified. A lying runChunk endpoint gives `disagree`, and fraud is still proven via the honest one.
+- **Keys and gas:** a missing or bad key is refused and never echoed. A wallet without gas raises a critical alert.
+- **Kill and restart:** with blocks stopped and the challenge in the mempool, the restart fee-bumps the same nonce;
+  exactly 4 transactions for 4 fakes. A fake voided by someone else is recorded and not re-sent, and a restart after
+  the first void voids the rest with no duplicates. A second process on the same data dir refuses to start.
+- **Keeper:** no finalize before the deadline; finalize refused while a claim is unverifiable. On finalize the honest
+  players get 50/25 USDT0 from the container and the fakes nothing. An empty engine float defers the payout and
+  sends no transaction until the float is funded, then settles. A fake past its deadline gives the near-deadline
+  alert and then a refusal to finalize.
+- **Broken-judge negative control:** a judge that accepts everything does not get the fake marked verified.
+
+Two injector bugs in the test harness (not the watchtower) were fixed on the way:
+- "bad-logs" never corrupted anything, because short rounds have event data under its 900-hex-character match.
+  It now flips the last nibble of each log's data.
+- "lying-runchunk" corrupted an ABI length field, not a state byte (`test/helpers/rpc-lie.ts`).
+
+After the fixes I did not re-run e2e to completion myself: my last full run on 2026-11-27 stopped at the
+bad-logs injector bug (13 passed). The 27/27 is from the testing pass.
 
 ### 3.2 Broken verifier
-RESULT_MUTANTS
+**45/45 mutants caught** (`pnpm test:mutants`, 2026-11-29, exit 0). The unmodified copy passes 102/102 first.
+- **Judge:** every verdict check removed or off by one, wrong start state, seed ignored, buttons shifted, 31-tick
+  chunks, padding accepted, nTicks unbounded, self-check disabled.
+- **Chain:** each check removed, commitment and contract filter skipped, short id list accepted, circuitInfo
+  ignored, more than 50M gas.
+- **Verify, tower and RPC:** disagreement treated as agreement, stale receipts trusted, finalize with unverified
+  claims or one second early, the simulated verdict ignored, lowest score first, no deadline alert, no recheck,
+  settle without a payable leg, allowlist ignored, no chain-id check, failover or rate limit broken.
+- **Rest:** redaction, HTML escaping, read-only server and the lock.
+
+Changes from the 42/46 of the testing pass:
+- Its #12 and #26 are caught by the tests it added.
+- The old #22 ("REF circuits accepted") was an equivalent mutant: `buildCircuit` without a resolver already refuses
+  REF. The redundant check was removed from `chain.ts` and the mutant dropped; `chain.test.ts` still proves a REF
+  circuit is refused.
+- The old #35 (no-payable-legs early return) is now caught: the empty-float test asserts that no "still unpaid
+  after settling" error is raised when nothing could be tried.
+- A test timeout now counts as a survivor, not as a catch.
+
+The e2e test "a deliberately broken watchtower" is the fork-level negative control.
 
 ## 4. Measured cost per claim
 **Mainnet, read-only.** `scripts/measure-mainnet.ts`, block 77,037,656, public RPC. The compiled ReplayVerifier is
@@ -100,7 +140,7 @@ supplied as an `eth_call` state override, because ours is not deployed. Rounds a
   - a CARRY challenge is ≈ 0.00042 OKB and a BIT RAIN challenge ≈ 0.00077 OKB;
   - `finalize` is ≈ 0.9M gas ≈ 0.00002 OKB, plus BATCH_FEE 0.0033 OKB, which the engine float pays, not the
     watchtower.
-- **Fork measurements:** E2E_GAS
+- The e2e run did not keep fork gas numbers (its `.cache/e2e-report.json` is empty); the figures above are the measured ones.
 
 ## 5. Running it in production
 - **Host:** any always-on Linux VM (1 vCPU, 512 MB is enough; the simulator needs milliseconds per claim), with Node

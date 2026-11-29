@@ -1,5 +1,5 @@
 /** Chain access: discovery by view calls, the Claimed event at one exact block, circuits, and the on-chain judge. */
-import { buildCircuit, decodeNetlist, hexToBytes, OP_REF, type Circuit } from "@coin-op/sim";
+import { buildCircuit, hexToBytes, type Circuit } from "@coin-op/sim";
 import { CAB1, decodeOutputs } from "@coin-op/engine/cab1";
 import {
   decodeEventLog, encodeEventTopics, encodeFunctionData, keccak256, numberToHex, type Address, type Hex, type PublicClient,
@@ -139,9 +139,8 @@ export class Chain {
     if (nIn !== CAB1.nIn || nOut !== CAB1.nOut) throw new DataMissing(`circuit ${circuitId}: ${nIn}/${nOut} pins is not CAB-1`);
     let circuit: Circuit;
     try {
-      const bytes = hexToBytes(nl);
-      if (decodeNetlist(bytes, nIn).some((e) => e.op === OP_REF)) throw new Error("it uses REF sub-circuits, which the simulator path does not load");
-      circuit = buildCircuit(bytes, nIn, nOut);
+      // Without a resolver, buildCircuit refuses REF sub-circuits: only flat circuits are verified.
+      circuit = buildCircuit(hexToBytes(nl), nIn, nOut);
     } catch (e) {
       throw new DataMissing(`circuit ${processor}#${circuitId}: ${(e as Error).message}`);
     }

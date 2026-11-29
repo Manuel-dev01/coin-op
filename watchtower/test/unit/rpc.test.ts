@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 const good = (r: unknown) => (): Reply => ({ body: { result: r } });
-const pool = (urls: string[], extra = {}) => new RpcPool({ urls, chainId: 196, rps: 1000, timeoutMs: 400, rounds: 2, ...extra });
+const pool = (urls: string[], extra = {}) => new RpcPool({ urls, chainId: 196, rps: 1000, timeoutMs: 15_000, rounds: 2, ...extra });
 
 describe("RpcPool", () => {
   it.each([
@@ -45,7 +45,8 @@ describe("RpcPool", () => {
   ] as [string, Reply][])("fails over on %s", async (_, reply) => {
     const a = await node(() => reply);
     const b = await node(good("0x7"));
-    const p = pool([a.url, b.url]);
+    // Only the hang needs a short timeout; the others answer at once, so a loaded machine cannot fail them.
+    const p = pool([a.url, b.url], reply.hang ? { timeoutMs: 1500 } : {});
     expect(await p.request("eth_blockNumber", [])).toBe("0x7");
     expect(p.health()[0]!.up).toBe(false);
     const before = a.seen.length;

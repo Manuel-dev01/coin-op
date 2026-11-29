@@ -292,6 +292,7 @@ describe("keeper", () => {
     await t.pass();
     expect(c.sent).toEqual(["finalize tournament 1"]);
     expect(alerts()).toMatch(/cannot be paid now/);
+    expect(alerts()).not.toMatch(/still unpaid after settling/); // nothing was tried, so nothing failed
     c.floatEmpty = false;
     await t.pass();
     expect(c.sent).toEqual(["finalize tournament 1", "settle tournament 1"]);

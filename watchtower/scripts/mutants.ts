@@ -32,7 +32,6 @@ const M: Mutant[] = [
   ["chain: event of another contract accepted", "chain.ts", "if (l.address.toLowerCase() !== this.hub.toLowerCase()) continue;", ""],
   ["chain: short id list accepted", "chain.ts", "if (BigInt(ids.length) < total)", "if (false)"],
   ["chain: circuitInfo not compared", "chain.ts", "if (i.nState !== nSt || i.gateCount !== gates || nSt !== nState)", "if (false)"],
-  ["chain: REF circuits accepted", "chain.ts", "some((e) => e.op === OP_REF)", "some(() => false)"],
   ["chain: more gas than the RPC cap", "chain.ts", "CALL_GAS = 50_000_000n", "CALL_GAS = 100_000_000n"],
   ["verify: disagreement counts as agreement", "verify.ts", "const status = !agree", "const status = false"],
   ["verify: self-check ignored", "verify.ts", "if (diff) throw", "if (false) throw"],
@@ -62,7 +61,9 @@ const base = join(WT, ".cache", "mutants");
 const vitest = join(WT, "node_modules", "vitest", "vitest.mjs");
 
 function runIn(dir: string): { failed: boolean; tests: string } {
-  const r = spawnSync(process.execPath, [vitest, "run", "--root", dir, "--bail", "1", "--reporter", "json"], { encoding: "utf8", timeout: 240_000, cwd: dir });
+  // A timeout is not a catch: it is reported as inconclusive and counts as a survivor.
+  const r = spawnSync(process.execPath, [vitest, "run", "--root", dir, "--bail", "1", "--reporter", "json"], { encoding: "utf8", timeout: 900_000, cwd: dir });
+  if (r.status === null) return { failed: false, tests: `INCONCLUSIVE: no result (${r.signal ?? r.error?.message})` };
   try {
     const j = JSON.parse(r.stdout.slice(r.stdout.indexOf('{"numTotalTestSuites"')));
     const first = j.testResults.flatMap((f: { assertionResults: { status: string; fullName: string }[] }) => f.assertionResults).find((t: { status: string }) => t.status === "failed");
@@ -73,7 +74,7 @@ function runIn(dir: string): { failed: boolean; tests: string } {
 }
 
 function copy(dir: string): void {
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   mkdirSync(dir, { recursive: true });
   cpSync(join(WT, "src"), join(dir, "src"), { recursive: true });
   cpSync(join(WT, "test", "unit"), join(dir, "test", "unit"), { recursive: true });
@@ -93,7 +94,7 @@ let survived = 0;
 let n = 0;
 for (const [i, [name, file, from, to]] of M.entries()) {
   if (only !== null && only !== i) continue;
-  const dir = join(base, "m");
+  const dir = join(base, `m${i}`); // one directory each: Windows may still hold files of the last run
   copy(dir);
   const f = join(dir, "src", file);
   const src = readFileSync(f, "utf8");
