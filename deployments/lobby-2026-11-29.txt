@@ -1,0 +1,44 @@
+# Lobby launch on DeWEB, 2026-11-29 (X Layer, chain 196). Sender = deployer 0xc3fa98E6e276f840B636fB2D979d2a3F37585938
+L1 opener.open(processor, 1): 0xe7231537649a32bb79b46b8722f2baee43a77bf8ce742e84a1dd07243e37de73 block 77214706 gas 167256
+L2 publish (38 tx):
+  ok putFile assets/About-C6XujI5W.js (chunk 1/1)  gas 416462  0xd10665142c875c9a68faefc7bf176bf657801886a5dc480194db84e4d6d49cdf
+  ok putFile assets/arena-vYGJ2LXy.js (chunk 1/2)  gas 5492112  0x7e8fd9124f7f9e451017476f3921adcd36665f90f94739fc72577f02abd2ed3a
+  ok appendChunk assets/arena-vYGJ2LXy.js (chunk 2/2)  gas 280194  0x4b4a6e984405f36f8e64ba74a96c8706ff37f387c57b5bca164c90d7b2efef79
+  ok putFile assets/Cabinet-CvrNJFNg.js (chunk 1/1)  gas 925427  0x574423ad33dccfacf73f299cfee86a7dc6719d035d2e37e31942483a94af77ff
+  ok putFile assets/decodeFunctionResult-CN89ZuYY.js (chunk 1/2)  gas 5537080  0x29d91361e4a333e19b4d460af86a391f51a46855061f26547e3c98d82b52b09d
+  ok appendChunk assets/decodeFunctionResult-CN89ZuYY.js (chunk 2/2)  gas 4586938  0x4a09cb5611ab8a7e45ab4b761bca2dcb0b053d1444173f5049a7dd3ebb841cf8
+  ok putFile assets/FrameScreen-BgOCshk8.js (chunk 1/1)  gas 612431  0xb5bdeb1e52773d8db6f7115d7fe744402ec44e214a8ef6946e375f1462fcf5d5
+  ok putFile assets/hooks-swdnUGYu.js (chunk 1/1)  gas 1314104  0x72dbda1108ae824a4ad6bb4502edabb50dfb7be51c360048ee1d72d198a47668
+  ok putFile assets/index-ByatDCSI.js (chunk 1/13)  gas 5492112  0x73ad5307009eea5b55f13486340cb06bb2f972a7c7e3bb6cf10b928b9a8d8391
+  ok appendChunk assets/index-ByatDCSI.js (chunk 2/13)  gas 5366639  0x54729270d2571440fcc07ac55ee443065a25521f6870cef56c359e26891401d6
+  ok appendChunk assets/index-ByatDCSI.js (chunk 3/13)  gas 5366639  0x4b43606a8c7c3768e4de8dac3b3c98c24ab396baba2f4d2b22e472b34ec4fc4d
+  ok appendChunk assets/index-ByatDCSI.js (chunk 4/13)  gas 5366639  0x40658c443c1a05646c5bd41d01eb4c914338c6a7d14248fee85e396248107510
+  ok appendChunk assets/index-ByatDCSI.js (chunk 5/13)  gas 5366639  0xb63ac59c964ba5fd4810ea32689f9358e4291feb2244d2c4e136e80d7877ae4c
+  ok appendChunk assets/index-ByatDCSI.js (chunk 6/13)  gas 5366639  0x0eb53d4b6dc8fcb2033cc11fbeace9cb8d4b47e459ddad488d7df01312128b47
+  ok appendChunk assets/index-ByatDCSI.js (chunk 7/13)  gas 5366639  0x58059b4471e64b9ff0cff2128dac4c1325388c80fe960911c69fe9f2a9725255
+  ok appendChunk assets/index-ByatDCSI.js (chunk 8/13)  gas 5366639  0xd2dd6acd26006932af5b5c47071123d6babc5b4e742244cc20518b639aafbe25
+  ok appendChunk assets/index-ByatDCSI.js (chunk 9/13)  gas 5366639  0xa5ec63ee0ec6256e0f4d3581723c0153a68273895e2650c6cd69ff8f3244ab43
+  ok appendChunk assets/index-ByatDCSI.js (chunk 10/13)  gas 5366639  0xd85fe49db2e0b782c5afc3f04cd453848f6899758232f02a0e8448b587d464e5
+  ok appendChunk assets/index-ByatDCSI.js (chunk 11/13)  gas 5366639  0xba538af4b1e97c081c412921cca8c9e279568f4209e453d48e8d16cf5a419ff2
+  ok appendChunk assets/index-ByatDCSI.js (chunk 12/13)  gas 5366639  0x38b97e4e25b0593c13f7dfcde4c56608b111a8c375d57e0eabe6975ec79a5308
+  ok appendChunk assets/index-ByatDCSI.js (chunk 13/13)  gas 5163016  0x4e4bb6485702873389cd4f80c327e9fbc567760562fc6058e45ab0f05314b1c3
+  ok putFile assets/index-C-8UOPv7.css (chunk 1/1)  gas 3561427  0x9a16e6b2f6a9b642fcca3c10a83c7d5eb06bfd10ea5b78d392daa92f9e279851
+  ok putFile assets/Lobby-Da-EAShY.js (chunk 1/1)  gas 905239  0x4bfeebb8dd6efce120a59362b8dfe076c2ca0e70d65515ce8e997ac56e784c24
+  ok putFile assets/mono-500-Bu36N8me.woff2 (chunk 1/1)  gas 1308008  0xeb58ea5c4808c1cc4b14af7822f691ced0f2f8adecbeb392d101c464faa90d1f
+  ok putFile assets/mono-600-CgEl145r.woff2 (chunk 1/1)  gas 1320903  0x38d1469be7cdeb26fd4cf92ec788243f170b6694c688acc85f476191183d8804
+  ok putFile assets/pixel-400-E5HqPQwU.woff2 (chunk 1/1)  gas 586302  0x12e169c52421bd38b71a453a00483ac22688a8ff4334aaeb300f9e27e7068943
+  ok putFile assets/PlayStage-BJ8b8ZJ2.js (chunk 1/1)  gas 1016856  0xa0bc9263ce801adb2324aada289820c18d4d9c4f395cec404ab8c7f9f3103504
+  ok putFile assets/Proof-uMUZ_GKo.js (chunk 1/1)  gas 1359667  0x5ccc133149afa688e5dc9d4a20f289f0c370b5bc627f366fe06e0ae9da38cd14
+  ok putFile assets/ReplayView-C2MgVttQ.js (chunk 1/1)  gas 1736301  0x1b776c64fa54e8bb8823a4675da7e70d12d7fd195fafd5d9c8e63c662b29ca2d
+  ok putFile assets/sans-400-a1mwnwSD.woff2 (chunk 1/1)  gas 1953798  0x16689fdd03471c6764b396f894399f1664cb0573a0e8ea2e7f3ee495eb1eb775
+  ok putFile assets/sans-500-DGm1LLjP.woff2 (chunk 1/1)  gas 2056705  0x7d5d2b049a58fd49213d27b1b72857cc239154f4d3cb47e556930b84a1908e10
+  ok putFile assets/sans-600-BOtb7ZZS.woff2 (chunk 1/1)  gas 2048831  0xfc66cc2fbbd91e54738bdc2d1d953b8bacbdc05b04a1e41d65033f40fe8a1f81
+  ok putFile assets/Tournaments-Bzq79rye.js (chunk 1/2)  gas 5492184  0x322d13a1a704716715c4bdbd128586d1f71fba8b8cb45d9b138ab0177b16e5fa
+  ok appendChunk assets/Tournaments-Bzq79rye.js (chunk 2/2)  gas 1006101  0x727bf810ecc27de0089a7027e8569b86303ea7ce45dcd60d88af3e369d6d6a93
+  ok putFile assets/verify-CdgUvCUz.js (chunk 1/1)  gas 806702  0x0a43bbbbf60b85141f21b34d17e27afc6c4d1d108a80ab8bad03a13aa12238fa
+  ok putFile fonts-OFL.txt (chunk 1/1)  gas 1572949  0x8924ca35c8b8e6995a41d9c184d99237591a6f77039485e78a97bc31d996b835
+  ok putFile index.html (chunk 1/1)  gas 421969  0x47d747f997fc0922e8b788f4fda99f4e0d543f0a24684879786945f053365ef5
+  ok setFallback index.html  gas 114238  0x05b66974b24c5d7df07d869e0e47d32521b303178d25e93ce323ebe6fe6575af
+VERIFIED at block 77215419: 22 files, 494176 bytes, every byte and sha256 matches
+L3 bind:
+  ok bind 1.2.441.tape for 120 months  gas 185482  0xb6de0d6c67da452d0b0f47f0e4fa537b33214681d117e83173fbe818b7f82dc8
