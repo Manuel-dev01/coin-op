@@ -14,6 +14,7 @@ const CabinetInfo = lazy(() => import("./pages/Cabinet").then((m) => ({ default:
 const Lobby = lazy(() => import("./pages/Lobby").then((m) => ({ default: m.Lobby })));
 const Proof = lazy(() => import("./pages/Proof").then((m) => ({ default: m.Proof })));
 const ReplayPage = lazy(() => import("./pages/ReplayView").then((m) => ({ default: m.ReplayPage })));
+const GhostPage = lazy(() => import("./pages/Ghost").then((m) => ({ default: m.GhostPage })));
 
 // Wallet UI only exists while tournament contracts are deployed; it loads with them.
 const WalletButton = lazy(() => import("./components/Bits").then((m) => ({ default: m.WalletButton })));
@@ -103,12 +104,13 @@ export function App() {
     body = !def ? <p className="error" style={{ padding: 16 }}>{t("cab.notFound", { id: a })}</p>
       : b === "info" ? <CabinetInfo key={def.id} def={def} />
       : <CabinetPage key={def.id} def={def} seedParam={route.query.get("seed")} />;
-  } else if (page === "replay") body = <ReplayPage key={`${a}/${b}`} def={a ? cabinetById(a) : undefined} fragment={b} />;
+  } else if (page === "ghost") body = <GhostPage key={`${a}/${b}`} cabinetId={a} fragment={b} mode={route.parts[3]} rawName={route.query.get("n")} />;
+  else if (page === "replay") body = <ReplayPage key={`${a}/${b}`} def={a ? cabinetById(a) : undefined} fragment={b} />;
   else if (page === "proof") (tab = "proof"), (body = <Proof />);
   else if (page === "about") (legacy = true), (body = <About />);
   else if (page === "tournaments") (tab = "tournaments"), (body = <TournamentsPage />);
   else if (page === "tournament") (tab = "tournaments"), (body = b === "play" ? <TournamentPlayPage key={a} id={a} onConnect={openSheet} /> : <TournamentPage key={a} id={a} onConnect={openSheet} />);
-  else if (page === "me") (tab = "me"), (body = <MePage onConnect={openSheet} />);
+  else if (page === "me") (tab = "me"), (body = <MePage onConnect={openSheet} tab={a} />);
   else if (page === "sponsor") (tab = "sponsor"), (body = <SponsorPage />);
   else if (page === "create" && a === "preview") {
     tab = "create";
@@ -117,7 +119,7 @@ export function App() {
   else (tab = "arcade"), (body = <Lobby />);
 
   // the controls need the bottom of a phone screen while playing (App 1 · 03 has no header or tabs)
-  const immersive = page === "cabinet" || page === "replay" || (page === "tournament" && b === "play") || (page === "create" && a === "preview");
+  const immersive = page === "cabinet" || page === "replay" || page === "ghost" || (page === "tournament" && b === "play") || (page === "create" && a === "preview");
   const wallet = deployment() ? <Suspense fallback={null}><WalletButton onOpen={openSheet} /></Suspense> : null;
   return (
     <>

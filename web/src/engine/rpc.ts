@@ -25,7 +25,7 @@ export type RpcOptions = {
 
 const READ_METHODS = new Set([
   "eth_chainId", "eth_blockNumber", "eth_getBlockByNumber", "eth_call", "eth_getTransactionReceipt",
-  "eth_getTransactionByHash", "eth_getTransactionCount", "eth_getBalance",
+  "eth_getTransactionByHash", "eth_getTransactionCount", "eth_getBalance", "eth_getLogs",
 ]);
 const TRANSIENT = /rate limit|too many|limit exceeded|header not found|unknown block|missing trie|timeout|temporarily/i;
 

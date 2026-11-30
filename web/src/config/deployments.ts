@@ -84,3 +84,9 @@ export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | 
   engine: null,
   verifier: null,
 };
+
+/**
+ * TapeSend relay that forwards a player's ghost challenge from the lobby container. null = not deployed: the
+ * "Send via TapeSend" option is shown as coming soon.
+ */
+export const TAPESEND_RELAY: Hex | null = null;

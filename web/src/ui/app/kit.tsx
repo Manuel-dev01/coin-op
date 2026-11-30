@@ -36,7 +36,7 @@ export const sampleTag = (t: Theme) => ({ ...S("font:600 10px 'IBM Plex Mono',mo
 /** Lit = what glows: for reverse-video chips that is an unlit output bit. */
 export const glows = (def: CabinetDef, frame: ArrayLike<number>, i: number) => !!frame[i] !== !!def.palette.invert;
 
-export type GridHandle = { draw: (frame: ArrayLike<number>) => void; readonly el: HTMLDivElement | null };
+export type GridHandle = { draw: (frame: ArrayLike<number>, ghost?: ArrayLike<number> | null) => void; readonly el: HTMLDivElement | null };
 type GridProps = { def: CabinetDef; cell?: string; gap?: number; radius?: string; off?: number; glow?: boolean; fade?: boolean; label?: string; style?: CSSProperties };
 
 /** The designs' 8x8 screen: 64 cells whose opacity follows the chip's frame. Updated without React renders. */
@@ -60,14 +60,44 @@ export const Grid8 = forwardRef<GridHandle, GridProps>(function Grid8({ def, cel
     get el() {
       return box.current;
     },
-    draw(frame) {
+    draw(frame, ghost) {
       const c = cells.current;
+      if (!ghost) {
+        for (let i = 0; i < 64; i++) {
+          const o = glows(def, frame, i) ? "1" : String(off);
+          const d = c[i];
+          if (!d) continue;
+          if (d.dataset.g) unGhost(d);
+          if (d.style.opacity !== o) d.style.opacity = o;
+        }
+        return;
+      }
+      // App 2 · 15: the ghost's lit pixels that are not lit in your frame are outlines, so they read without colour.
       for (let i = 0; i < 64; i++) {
-        const o = glows(def, frame, i) ? "1" : String(off);
-        if (c[i] && c[i]!.style.opacity !== o) c[i]!.style.opacity = o;
+        const d = c[i];
+        if (!d) continue;
+        const me = glows(def, frame, i);
+        const g = !me && glows(def, ghost, i);
+        if (g) {
+          if (!d.dataset.g) {
+            d.dataset.g = "1";
+            d.style.background = "transparent";
+            d.style.boxShadow = "inset 0 0 0 2px #f3ecdf";
+          }
+          if (d.style.opacity !== "0.75") d.style.opacity = "0.75";
+        } else {
+          if (d.dataset.g) unGhost(d);
+          const o = me ? "1" : String(off);
+          if (d.style.opacity !== o) d.style.opacity = o;
+        }
       }
     },
   }));
+  const unGhost = (d: HTMLDivElement) => {
+    delete d.dataset.g;
+    d.style.background = t.col;
+    d.style.boxShadow = glow && !rm ? `0 0 8px ${t.glow}` : "none";
+  };
   return <div ref={box} role="img" aria-label={label ?? def.name.en} style={{ display: "grid", gridTemplateColumns: `repeat(8,${cell ?? "1fr"})`, gap, ...style }} />;
 });
 

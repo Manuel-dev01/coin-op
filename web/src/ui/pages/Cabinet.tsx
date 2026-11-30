@@ -8,10 +8,11 @@ import type { CabinetDef } from "../../engine/cabinet";
 import { KEYMAP } from "../../engine/input";
 import { parseSeed, randomSeed } from "../../engine/session";
 import { explorerTx } from "../../config/deployments";
-import { copyText } from "../../lib/dom";
 import { usePlaySession } from "../../lib/hooks";
 import { pick, useI18n, type MsgKey } from "../../lib/i18n";
-import { href, navigate, shareUrl } from "../../lib/router";
+import { href, navigate } from "../../lib/router";
+import type { GhostRunner } from "../../engine/ghost";
+import { GhostShare } from "../components/GhostShare";
 import { practiceShareable, useShareGuard } from "../../lib/share";
 import { S } from "../landing/css";
 import { disabledBtn, factsOf, Grid8, LABEL, primaryBtn, quietBtn, secondaryBtn, themeOf, useAttract, type GridHandle } from "../app/kit";
@@ -163,9 +164,11 @@ type Session = ReturnType<typeof usePlaySession>["session"];
 type Snap = ReturnType<typeof usePlaySession>["snap"];
 
 /** App 1 · 03: HUD, bezel screen, pads; `over` renders the sheet when the round ends. Used by practice and tournaments. */
-export function PlayScreen({ def, seed, tag, banner, quit, over, onOver }: {
+export function PlayScreen({ def, seed, tag, banner, quit, over, onOver, ghost }: {
   def: CabinetDef; seed: number; tag: string; banner: string; quit: string;
   over: (session: Session, snap: Snap) => ReactNode; onOver?: (snap: Snap) => void;
+  /** App 2 · 15: a ghost run stepped in lockstep, drawn as outlines; the HUD shows YOU / GHOST / TIME */
+  ghost?: GhostRunner;
 }) {
   const { t, lang } = useI18n();
   const th = themeOf(def);
@@ -176,12 +179,13 @@ export function PlayScreen({ def, seed, tag, banner, quit, over, onOver }: {
   const cell = useCell();
 
   useEffect(() => {
-    session.onDraw = (out) => grid.current?.draw(out.frame);
-    grid.current?.draw(session.snapshot().out.frame);
+    const paint = (frame: ArrayLike<number>) => grid.current?.draw(frame, ghost ? ghost.outAt(session.snapshot().tick)?.frame ?? null : undefined);
+    session.onDraw = (out) => paint(out.frame);
+    paint(session.snapshot().out.frame);
     return () => {
       session.onDraw = null;
     };
-  }, [session, cell]);
+  }, [session, cell, ghost]);
   useEffect(() => void (session.sfx.muted = !sound), [session, sound]);
   // The first press starts the round (the design has no start button).
   const begin = useCallback(() => {
@@ -211,15 +215,29 @@ export function PlayScreen({ def, seed, tag, banner, quit, over, onOver }: {
         </div>
       </div>
       <div style={S("margin:6px 16px 0;background:#1a1712;border-radius:10px;padding:8px 12px;font-size:12px;color:#cfc6b6;text-align:center")}>{banner}</div>
+      {ghost ? (
+        <div style={S("display:grid;grid-template-columns:1fr 1fr 1fr;padding:16px 22px 8px;font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>
+          <div style={S("display:flex;flex-direction:column;gap:2px")}><span>{t("gh.you")} <span aria-label={`${t("cab.lives")} ${lives}`} style={{ color: th.col, letterSpacing: 1 }}>{"■".repeat(lives) + "□".repeat(Math.max(0, 3 - lives))}</span></span><span style={{ ...S("font:400 24px 'Silkscreen',monospace"), color: th.col }}>{String(snap.out.score).padStart(3, "0")}</span></div>
+          <div style={S("display:flex;flex-direction:column;gap:2px;align-items:center")}>{ghost.outBy(snap.tick) ? `${t("gh.ghost")} · ${t("gh.out")}` : t("gh.ghost")}<span style={S("font:400 24px 'Silkscreen',monospace;color:#a89f8f")}>{String(ghost.scoreAt(snap.tick)).padStart(3, "0")}</span></div>
+          <div style={S("display:flex;flex-direction:column;gap:2px;align-items:flex-end")}>{t("cab.time").toUpperCase()}<span style={S("font:400 24px 'Silkscreen',monospace;color:#f3ecdf")}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span></div>
+        </div>
+      ) : (
       <div style={S("display:flex;justify-content:space-between;padding:16px 26px 8px;font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>
         <div style={S("display:flex;flex-direction:column;gap:2px")}>{t("cab.score").toUpperCase()}<span style={S("font:400 24px 'Silkscreen',monospace;color:#f3ecdf")}>{String(snap.out.score).padStart(3, "0")}</span></div>
         <div style={S("display:flex;flex-direction:column;gap:2px;align-items:center")}>{t("cab.lives").toUpperCase()}<span aria-label={String(lives)} style={{ ...S("font:400 24px 'Silkscreen',monospace;letter-spacing:2px"), color: th.col }}>{"■".repeat(lives) + "□".repeat(Math.max(0, 3 - lives))}</span></div>
         <div style={S("display:flex;flex-direction:column;gap:2px;align-items:flex-end")}>{t("cab.time").toUpperCase()}<span style={S("font:400 24px 'Silkscreen',monospace;color:#f3ecdf")}>{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span></div>
       </div>
+      )}
       <div style={{ margin: "4px auto 0", padding: 14, borderRadius: 18, background: th.bezel, boxShadow: `inset 0 0 0 2px ${th.bezelBd},inset 0 0 40px ${th.glow.replace(".7", ".06")}`, position: "relative", opacity: ended ? 0.35 : 1 }}>
         <Grid8 ref={grid} def={def} cell={`${cell}px`} gap={4} radius="6px" fade label={pick(lang, def.name)} />
         <div style={S("position:absolute;inset:0;border-radius:18px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);pointer-events:none")} />
       </div>
+      {ghost && (
+        <div aria-hidden="true" style={S("display:flex;justify-content:center;gap:16px;margin-top:10px;font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>
+          <span style={S("display:flex;gap:6px;align-items:center")}><span style={{ width: 10, height: 10, background: th.col, borderRadius: 2 }} />{t("gh.legendYou")}</span>
+          <span style={S("display:flex;gap:6px;align-items:center")}><span style={S("width:10px;height:10px;border:1.5px solid #f3ecdf;border-radius:2px;opacity:.7;box-sizing:border-box")} />{t("gh.legendGhost")}</span>
+        </div>
+      )}
       <div aria-live="polite" style={S("text-align:center;font:500 11px 'IBM Plex Mono',monospace;color:#938a7a;margin-top:10px;min-height:16px")}>{msg}</div>
       <div style={S("margin-top:auto;padding-top:16px")}>
         <Pads def={def} haptics={settings.haptics} onDown={(b) => (begin(), session.sfx.unlock(), session.latch.down(b))} onUp={(b) => session.latch.up(b)} />
@@ -234,7 +252,7 @@ export function PlayScreen({ def, seed, tag, banner, quit, over, onOver }: {
 function GameOver({ def, session, snap }: { def: CabinetDef; session: Session; snap: Snap }) {
   const { t } = useI18n();
   const th = themeOf(def);
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const guard = useShareGuard(def.id, snap.seed, true);
   const ok = guard === "allowed" && practiceShareable(def.id, snap.seed);
   const replay = ok ? href("replay", def.id, session.replayFragment) : null;
@@ -256,7 +274,7 @@ function GameOver({ def, session, snap }: { def: CabinetDef; session: Session; s
         <button type="button" onClick={(e) => (e.currentTarget.blur(), session.start())} style={primaryBtn(th, 56)}>{t("cab.restart")}</button>
         <div style={S("display:grid;grid-template-columns:1fr 1fr;gap:10px")}>
           {replay ? (
-            <button type="button" onClick={async () => setCopied(await copyText(shareUrl(replay)))} style={secondaryBtn(th)}>{copied ? `✓ ${t("cab.copied")}` : t("over.share")}</button>
+            <button type="button" onClick={() => setSharing(true)} style={secondaryBtn(th)}>{t("over.challenge")}</button>
           ) : (
             <div aria-disabled="true" style={{ ...quietBtn(), color: "#938a7a", fontSize: 12, textAlign: "center", padding: "0 8px" }}>{guard === "checking" ? t("cab.shareChecking") : t("over.shareOff")}</div>
           )}
@@ -265,6 +283,7 @@ function GameOver({ def, session, snap }: { def: CabinetDef; session: Session; s
         {guard === "blocked" && <div style={S("font-size:12px;color:#a89f8f;text-align:center;line-height:1.45")}>{t("cab.shareBlocked")}</div>}
         <button type="button" onClick={() => navigate(href("cabinet", def.id) + `?seed=${randomSeed()}`)} style={S("font-size:12px;color:#a89f8f;text-align:center;background:none;border:0;cursor:pointer;min-height:32px")}>{t("cab.newSeed")}</button>
       </div>
+      {sharing && replay && <GhostShare def={def} fragment={session.replayFragment} score={snap.out.score} frame={snap.out.frame} onClose={() => setSharing(false)} />}
     </div>
   );
 }

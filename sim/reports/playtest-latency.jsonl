@@ -1,0 +1,2 @@
+{"cabinet":"bit-rain","button":1,"note":"lag 0 = the frame returned by the press tick already shows it; -1 = no visible change in 8 ticks","lagTicks":{"1":150}}
+{"cabinet":"carry","button":4,"note":"lag 0 = the frame returned by the press tick already shows it; -1 = no visible change in 8 ticks","lagTicks":{"1":37,"-1":113}}

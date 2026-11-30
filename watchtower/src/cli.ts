@@ -9,6 +9,8 @@ import { accountFromKey, Sender } from "./sender";
 import { startServer } from "./server";
 import { Store, toJson } from "./store";
 import { estimateGas, fromVerification, Tower } from "./tower";
+import { DataMissing as RelayDataMissing, DEFAULT_LIMITS, loadCabinets, Relay, RelayState, ViemRelayChain } from "./relay";
+import { Receipts } from "./receipts";
 import { verifyClaim, type Verification } from "./verify";
 
 const USAGE = `coinop: the COIN-OP watchtower
@@ -19,6 +21,12 @@ const USAGE = `coinop: the COIN-OP watchtower
   coinop run --send            also challenge bad claims, finalize and settle (needs WATCHTOWER_PK)
   coinop challenge <claimId>   one claim; simulates only, unless --send
                                --from-chain: trust the chain's re-run where the simulator disagrees (a person decides)
+
+  coinop relay                 TapeSend relay: ghost challenges from ChallengeRelay, plus payout receipts when --hub is
+                               given. Dry-run: decides everything, sends nothing
+  coinop relay --send          also deliver them from the lobby container (needs LOBBY_PK: the lobby NFT holder's key)
+       --relay 0x.. (env COINOP_RELAY)  --hub 0x.. (optional, receipts)  --per-sender 5  --per-pair 1  --per-hour 30
+       --max-back 2000 (blocks)  --data dir  --interval 10 (s)  --once  --min-balance 0.002 (OKB)
 
   --hub 0x..        TournamentHub       (env COINOP_HUB)
   --rpc url,url     two or more RPCs    (env COINOP_RPCS, default https://rpc.xlayer.tech)
@@ -35,6 +43,7 @@ const { values: o, positionals } = parseArgs({
     data: { type: "string" }, interval: { type: "string" }, once: { type: "boolean" }, send: { type: "boolean" }, "no-keeper": { type: "boolean" },
     cabinets: { type: "string" }, tids: { type: "string" }, near: { type: "string" }, port: { type: "string" }, host: { type: "string" },
     "min-balance": { type: "string" }, "from-chain": { type: "boolean" }, "attempt-ms": { type: "string" }, help: { type: "boolean" },
+    relay: { type: "string" }, "per-sender": { type: "string" }, "per-pair": { type: "string" }, "per-hour": { type: "string" }, "max-back": { type: "string" },
   },
 });
 
@@ -130,7 +139,68 @@ async function challenge(): Promise<number> {
   }
 }
 
-const commands: Record<string, () => Promise<number>> = { verify, run, challenge };
+/** coinop relay: ChallengeRelay requests -> TapeSend from the lobby container, and receipts for paid prize legs. */
+async function relay(): Promise<number> {
+  const relayAddr = o.relay ?? process.env.COINOP_RELAY;
+  if (!relayAddr || !isAddress(relayAddr)) throw new Error("set --relay or COINOP_RELAY to the ChallengeRelay address");
+  const urls = (o.rpc ?? process.env.COINOP_RPCS ?? "https://rpc.xlayer.tech").split(",").map((u) => u.trim()).filter(Boolean);
+  const chainId = num(o.chain ?? process.env.COINOP_CHAIN_ID, 196, "chain");
+  const relayA = getAddress(relayAddr) as Address;
+  const store = new Store(o.data ?? process.env.COINOP_DATA ?? "data", chainId, relayA);
+  const log = new Log({ alertFile: `${store.dir}/alerts.jsonl`, webhook: process.env.ALERT_WEBHOOK });
+  const pool = new RpcPool({ urls, chainId, rps: num(o.rps, 6, "rps"), log });
+  const account = o.send ? accountFromKey(process.env.LOBBY_PK, "LOBBY_PK") : null;
+  if (account) store.lock();
+  try {
+    const messenger = account ? new Sender({ account, pool, store, log, chainId, attemptMs: num(o["attempt-ms"], 20_000, "attempt-ms") }) : undefined;
+    const state = new RelayState(store.dir, chainId, relayA, !!messenger);
+    const chain = new ViemRelayChain(pool.client(), relayA);
+    const cabinets = loadCabinets();
+    const r = new Relay({
+      chain, state, log, cabinets, relay: relayA, messenger,
+      limits: { perSender: num(o["per-sender"], DEFAULT_LIMITS.perSender, "per-sender"), perPair: num(o["per-pair"], DEFAULT_LIMITS.perPair, "per-pair"), perHour: num(o["per-hour"], DEFAULT_LIMITS.perHour, "per-hour") },
+      minBalanceWei: BigInt(Math.round(num(o["min-balance"], 0.002, "min-balance") * 1e9)) * 1_000_000_000n,
+    });
+    const hubAddr = o.hub ?? process.env.COINOP_HUB;
+    const receipts = hubAddr && isAddress(hubAddr)
+      ? new Receipts({ hubChain: new Chain(pool, getAddress(hubAddr)), pc: pool.client(), relay: r, state, log, cabinets, maxBackBlocks: BigInt(num(o["max-back"], 2000, "max-back")), tids: ids(o.tids) })
+      : null;
+    log.info(`relay ${messenger ? `SENDING as ${messenger.address}` : "DRY RUN"} · ChallengeRelay ${relayA} · receipts ${receipts ? `on (hub ${hubAddr})` : "off"} · cabinets ${[...cabinets.keys()].join(",")} · ${urls.length} RPC(s)`);
+    if (urls.length < 2) log.alert("warn", "one-rpc", "only one RPC is configured: no failover (use --rpc url1,url2)");
+    await r.resume();
+    const abort = new AbortController();
+    for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => abort.abort());
+    const once = async (): Promise<boolean> => {
+      try {
+        const n = await r.pass();
+        if (n) log.info(`handled ${n} challenge request(s)`);
+        if (receipts) {
+          const head = await chain.head();
+          const sending = !!messenger && (await r.canSend());
+          const k = await receipts.pass(head.block, sending);
+          if (k) log.info(`handled ${k} receipt(s)`);
+        }
+        return true;
+      } catch (e) {
+        log.alert(e instanceof RelayDataMissing ? "warn" : "critical", "relay:pass", `relay pass failed (retried next pass): ${errText(e)}`);
+        return false;
+      }
+    };
+    if (o.once) return (await once()) ? 0 : 2;
+    const every = num(o.interval, 10, "interval") * 1000;
+    while (!abort.signal.aborted) {
+      await once();
+      if (account) store.touchLock();
+      const until = Date.now() + every;
+      while (Date.now() < until && !abort.signal.aborted) await new Promise((res) => setTimeout(res, 250));
+    }
+    return 0;
+  } finally {
+    if (account) store.unlock();
+  }
+}
+
+const commands: Record<string, () => Promise<number>> = { verify, run, challenge, relay };
 const cmd = commands[positionals[0] ?? ""];
 if (!cmd || o.help) {
   console.log(USAGE);

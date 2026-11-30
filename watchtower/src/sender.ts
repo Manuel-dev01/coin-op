@@ -12,15 +12,15 @@ export class InsufficientFunds extends Error {}
 export class NotMined extends Error {}
 
 /** Build the account without ever letting the key reach an error message. */
-export function accountFromKey(raw: string | undefined): PrivateKeyAccount {
-  if (!raw) throw new Error("--send needs WATCHTOWER_PK in the environment");
+export function accountFromKey(raw: string | undefined, name = "WATCHTOWER_PK"): PrivateKeyAccount {
+  if (!raw) throw new Error(`--send needs ${name} in the environment`);
   addSecret(raw);
   const k = raw.trim().replace(/^0x/i, "");
-  if (!/^[0-9a-fA-F]{64}$/.test(k)) throw new Error("WATCHTOWER_PK is not a 32-byte hex key");
+  if (!/^[0-9a-fA-F]{64}$/.test(k)) throw new Error(`${name} is not a 32-byte hex key`);
   try {
     return privateKeyToAccount(`0x${k}`);
   } catch {
-    throw new Error("WATCHTOWER_PK is not a valid key");
+    throw new Error(`${name} is not a valid key`);
   }
 }
 

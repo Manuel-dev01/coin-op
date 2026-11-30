@@ -44,7 +44,7 @@ export type InFlight = { label: string; nonce: number; to: Address; data: Hex; g
 export const toJson = (v: unknown, pretty = true) =>
   redact(JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), pretty ? 2 : 0));
 
-function writeAtomic(file: string, text: string): void {
+export function writeAtomic(file: string, text: string): void {
   const tmp = `${file}.${process.pid}.tmp`;
   const fd = openSync(tmp, "w");
   try {

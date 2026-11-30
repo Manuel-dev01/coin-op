@@ -24,6 +24,7 @@ import { ComingSoon, useDesk } from "../app/Shell";
 import { ActionButton, ActionStatus, ClaimPanel, CommitSheet, CreditPanel, Leaderboard, OriginLine, StorageNotice } from "../components/Claim";
 import { Sheet } from "../components/WalletSheet";
 import { PlayScreen } from "./Cabinet";
+import { GhostList } from "./GhostList";
 
 const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></span>;
 const PAGE = S("padding:16px 16px 0;display:flex;flex-direction:column;gap:14px;max-width:720px;margin:0 auto;width:100%;box-sizing:border-box");
@@ -360,11 +361,13 @@ function Play({ ctx, def, seed }: { ctx: TournamentCtx; def: CabinetDef; seed: n
 
 // ------------------------------------------------------------------ 19 · me, 20 · settings
 
-export function MePage({ onConnect }: { onConnect: () => void }) {
+export function MePage({ onConnect, tab }: { onConnect: () => void; tab?: string }) {
   const { t } = useI18n();
   const w = useWallet();
   const [settings, setOpen] = useState(false);
   const live = !!deployment();
+  const ghosts = tab === "ghosts";
+  const seg = (on: boolean) => ({ ...S("height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;text-decoration:none"), background: on ? "#f3ecdf" : "transparent", color: on ? "#100e0b" : "#a89f8f" });
   return (
     <div style={PAGE}>
       <div style={S("display:flex;justify-content:space-between;align-items:center")}>
@@ -376,7 +379,13 @@ export function MePage({ onConnect }: { onConnect: () => void }) {
         </div>
         <button type="button" aria-label={t("me.settings")} onClick={() => setOpen(true)} style={S("width:44px;height:44px;border-radius:12px;background:#1a1712;border:0;color:#f3ecdf;font-size:18px;cursor:pointer")}>⚙</button>
       </div>
-      {!live ? (
+      <nav aria-label={t("nav.me")} style={S("display:grid;grid-template-columns:repeat(2,1fr);background:#1a1712;border-radius:12px;padding:4px;font-size:14px;font-weight:500")}>
+        <a href={href("me")} aria-current={!ghosts ? "page" : undefined} style={seg(!ghosts)}>{t("me.tabRuns")}</a>
+        <a href={href("me", "ghosts")} aria-current={ghosts ? "page" : undefined} style={seg(ghosts)}>{t("me.tabGhosts")}</a>
+      </nav>
+      {ghosts ? (
+        <GhostList />
+      ) : !live ? (
         <ComingSoon title={t("me.noRuns")} body={t("me.launchBody")} cta={<a href={href("arcade")} style={S("color:#ffb547;font-weight:600;font-size:14px;text-decoration:none")}>{t("soon.practice")} ›</a>} />
       ) : w.status !== "connected" ? (
         <ComingSoon title={t("me.noRuns")} body={t("me.practice")} cta={<button type="button" onClick={onConnect} style={{ ...secondaryBtn(themeOf(undefined), 44), padding: "0 16px" }}>{t("wallet.connectShort")}</button>} />
