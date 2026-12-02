@@ -151,12 +151,12 @@ OKB figures assume a 0.02 gwei base fee (CLAUDE.md). forge's estimate used 0.04 
 | `hub.send`, 196 B, new endpoint (execution only) | lobby holder | 153,588 | — |
 | `hub.send`, 115 B, warm endpoint (execution only) | lobby holder | 83,248 | — |
 
-## 7. First-of-kind mainnet transactions (each needs the user's approval; none is sent yet)
+## 7. First-of-kind mainnet transactions (each needs the user's approval; steps 1-2 sent, see docs/STATUS.md)
 
 | # | Transaction | Sender | Cost |
 |---|---|---|---|
-| 1 | Deploy `ChallengeRelay` (`APPROVED=challenge-relay`, `script/ChallengeRelay.s.sol`) | deployer | gas only, ≈ 0.0000067 OKB |
-| 2 | First `hub.send` from the lobby container, e.g. a test challenge to the user's own wallet | deployer (lobby holder) | gas only, ≈ 0.0000041 OKB |
+| 1 | Deploy `ChallengeRelay` (`APPROVED=challenge-relay`, `script/ChallengeRelay.s.sol`). **Sent 2026-11-30:** `0x6201f2dc…861e`, 336,110 gas | deployer | gas only, ≈ 0.0000067 OKB |
+| 2 | First `hub.send` from the lobby container, e.g. a test challenge to the user's own wallet. **Sent 2026-12-02** (a plain test message, `web/scripts/tapesend-test.ts`): `0xfdeded73…a5ee`, 188,924 gas | deployer (lobby holder) | gas only, ≈ 0.0000041 OKB |
 | 3 | First relayed challenge: a player's `ChallengeRelay.request` (the user's own wallet for the test), then the relay's `hub.send` | player, then deployer | gas only, ≈ 0.0000015 + 0.0000041 OKB |
 | 4 | First payout receipt: a `hub.send` after the first real prize payout. Needs the contracts deployed and funded, so it belongs to the promotion | deployer (lobby holder) | gas only, ≈ 0.0000035 OKB |
 
