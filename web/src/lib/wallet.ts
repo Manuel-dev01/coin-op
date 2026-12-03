@@ -22,6 +22,14 @@ export function useWalletLifecycle() {
   }, []);
 }
 
+/**
+ * Start wallet discovery from a component that needs a wallet while tournaments are not deployed (TapeSend). start() is
+ * idempotent and also restores a remembered connection silently; useWalletLifecycle stops it when tournaments go live.
+ */
+export function useWalletDiscovery() {
+  useEffect(() => wallet.start(), []);
+}
+
 /** Link to open this page in OKX Wallet, on phones without an injected wallet; otherwise null. */
 export function mobileDeepLink(state: WalletState): string | null {
   if (typeof window === "undefined" || state.options.length > 0 || !isMobile(navigator.userAgent)) return null;

@@ -1,17 +1,17 @@
 /**
  * App 2 · 13: the ghost share sheet. The link carries the run (seed + inputs); the friend's browser recomputes the score.
  * Share targets open the platforms' own share URLs; WeChat has none, so it copies the text. The QR code is drawn
- * locally (qrcode-generator, loaded when asked for). "Send via TapeSend" stays coming soon until a relay is deployed.
+ * locally (qrcode-generator, loaded when asked for). "Send via TapeSend": TapeSendPanel.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { TAPESEND_RELAY } from "../../config/deployments";
 import type { CabinetDef } from "../../engine/cabinet";
 import { ghostUrl } from "../../engine/ghost";
 import { copyText } from "../../lib/dom";
 import { recordGhost } from "../../lib/ghosts";
 import { pick, translate, useI18n, type Lang } from "../../lib/i18n";
 import { S } from "../landing/css";
-import { Grid8, LABEL, primaryBtn, themeOf, type GridHandle } from "../app/kit";
+import { Grid8, primaryBtn, themeOf, type GridHandle } from "../app/kit";
+import { TapeSendPanel } from "./TapeSendPanel";
 
 const TILE = S("width:52px;height:52px;border-radius:16px;background:#1a1712;border:1px solid #3a3328;display:flex;align-items:center;justify-content:center;font:600 13px 'IBM Plex Mono',monospace;color:#f3ecdf");
 const TILE_WRAP = S("display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#cfc6b6;background:none;border:0;cursor:pointer;text-decoration:none;padding:0;font-family:inherit;min-width:0");
@@ -135,10 +135,7 @@ export function GhostShare({ def, fragment, score, frame, onClose }: { def: Cabi
       )}
       <button type="button" onClick={async () => (sent(), setNote((await copyText(url)) ? t("gh.copied") : t("gh.copyFail")))} style={primaryBtn(th, 54)}>{t("gh.copy")}</button>
       {note && <div role="status" style={S("font-size:13px;color:#7ee2a8;text-align:center")}>✓ {note}</div>}
-      <div aria-disabled="true" style={S("display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1a1712;border-radius:12px;padding:10px 12px;color:#938a7a;font-size:13px")}>
-        <span>{t("gh.tapesend")}</span>
-        <span style={LABEL}>{TAPESEND_RELAY ? "" : t("common.soon").toUpperCase()}</span>
-      </div>
+      <TapeSendPanel def={def} fragment={fragment} score={score} />
       <div style={S("font-size:12px;color:#a89f8f;text-align:center;line-height:1.45")}>{t("gh.note")}</div>
     </BottomSheet>
   );

@@ -45,6 +45,13 @@ export const CONTRACTS: ContractEntry[] = [
     block: 76586176,
   },
   {
+    key: "challengeRelay",
+    label: { en: "ChallengeRelay (TapeSend challenge requests; no owner, no funds)", zh: "ChallengeRelay（TapeSend 挑战请求；无管理员，不持有资金）" },
+    address: "0xda55eb83a9801Cb29E4b33277990D9C408FaEc35",
+    tx: "0x6201f2dc3736e9fdab0b00d0c35598185a9ca8d03f95d2cc38acb26bca00861e",
+    block: 77254021,
+  },
+  {
     key: "factory",
     label: { en: "TapeOut factory", zh: "TapeOut 工厂合约" },
     address: "0x1f09DAeFA827f02CBb40967cc91b259763760761",
@@ -86,7 +93,7 @@ export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | 
 };
 
 /**
- * TapeSend relay that forwards a player's ghost challenge from the lobby container. null = not deployed: the
- * "Send via TapeSend" option is shown as coming soon.
+ * ChallengeRelay (TapeSend request board) that the COIN-OP relay forwards from the lobby container. null = not deployed:
+ * the "Send via TapeSend" option is shown as coming soon. Deployed 2026-11-30 (docs/STATUS.md "Deployed").
  */
-export const TAPESEND_RELAY: Hex | null = null;
+export const TAPESEND_RELAY: Hex | null = "0xda55eb83a9801Cb29E4b33277990D9C408FaEc35";

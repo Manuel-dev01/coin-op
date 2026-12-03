@@ -7,6 +7,7 @@ import { useGhosts, type GhostEntry } from "../../lib/ghosts";
 import { pick, useI18n } from "../../lib/i18n";
 import { S } from "../landing/css";
 import { LABEL, themeOf } from "../app/kit";
+import { Inbox } from "../components/Inbox";
 import { ComingSoon } from "../app/Shell";
 import { href } from "../../lib/router";
 
@@ -52,10 +53,7 @@ export function GhostList() {
       ) : (
         list.map((e) => <Row key={`${e.dir}/${e.cabinet}/${e.fragment}`} e={e} />)
       )}
-      <div aria-disabled="true" style={S("display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px dashed #3a3328;border-radius:12px;padding:10px 12px;color:#938a7a;font-size:13px;margin-top:6px")}>
-        <span style={S("display:flex;flex-direction:column;gap:2px")}><span style={S("color:#cfc6b6")}>{t("me.inbox")}</span><span style={S("font-size:12px;line-height:1.4")}>{t("me.inboxBody")}</span></span>
-        <span style={LABEL}>{t("common.soon").toUpperCase()}</span>
-      </div>
+      <Inbox />
     </div>
   );
 }
