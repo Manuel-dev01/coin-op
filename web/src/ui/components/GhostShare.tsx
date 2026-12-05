@@ -35,8 +35,8 @@ export function BottomSheet({ label, onClose, children }: { label: string; onClo
   }, [onClose]);
   return (
     <div onClick={(e) => e.target === e.currentTarget && onClose()} style={S("position:fixed;top:0;left:0;right:0;bottom:0;z-index:30;background:rgba(11,10,8,.75);display:flex;align-items:flex-end;justify-content:center")}>
-      <div role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref} className="ld-sheet"
-        style={S("width:100%;max-width:480px;max-height:92vh;overflow-y:auto;box-sizing:border-box;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 18px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;outline:none")}>
+      <div role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref} className="ld-sheet sheet-max-92"
+        style={S("width:100%;max-width:480px;overflow-y:auto;box-sizing:border-box;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 18px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;outline:none")}>
         <div aria-hidden="true" style={S("width:36px;height:4px;border-radius:2px;background:#3a3328;align-self:center;flex:none")} />
         {children}
       </div>
@@ -81,6 +81,13 @@ export function GhostShare({ def, fragment, score, frame, onClose }: { def: Cabi
   const th = themeOf(def);
   const [msgLang, setMsgLang] = useState<Lang>(lang);
   const [note, setNote] = useState<string | null>(null);
+  // Copy can fail in some in-app browsers: say so (✗) and show the text selectable so it can be copied by hand.
+  const [manual, setManual] = useState<string | null>(null);
+  const copy = async (v: string, okMsg: string) => {
+    const ok = await copyText(v);
+    setNote(ok ? okMsg : t("gh.copyFail"));
+    setManual(ok ? null : v);
+  };
   const [qr, setQr] = useState(false);
   const thumb = useRef<GridHandle>(null);
   useEffect(() => thumb.current?.draw(frame), [frame]);
@@ -121,7 +128,7 @@ export function GhostShare({ def, fragment, score, frame, onClose }: { def: Cabi
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${canShare ? 5 : 4},minmax(0,1fr))`, gap: 8, textAlign: "center" }}>
         <a href={`https://wa.me/?text=${enc(text)}`} target="_blank" rel="noopener noreferrer" onClick={sent} style={TILE_WRAP}><span style={TILE}>WA</span>WhatsApp</a>
         <a href={`https://t.me/share/url?url=${enc(url)}&text=${enc(msg)}`} target="_blank" rel="noopener noreferrer" onClick={sent} style={TILE_WRAP}><span style={TILE}>TG</span>Telegram</a>
-        <button type="button" onClick={async () => (sent(), setNote((await copyText(text)) ? t("gh.wechatHint") : t("gh.copyFail")))} style={TILE_WRAP}><span style={TILE}>WX</span>{t("gh.wechat")}</button>
+        <button type="button" onClick={() => (sent(), void copy(text, t("gh.wechatHint")))} style={TILE_WRAP}><span style={TILE}>WX</span>{t("gh.wechat")}</button>
         <button type="button" aria-pressed={qr} onClick={() => (sent(), setQr((v) => !v))} style={TILE_WRAP}><span style={{ ...TILE, fontSize: 18 }}>▦</span>{t("gh.qr")}</button>
         {canShare && (
           <button type="button" onClick={() => (sent(), navigator.share({ title: "COIN-OP", text: msg, url }).catch(() => {}))} style={TILE_WRAP}><span style={{ ...TILE, fontSize: 18 }}>⋯</span>{t("gh.more")}</button>
@@ -133,8 +140,12 @@ export function GhostShare({ def, fragment, score, frame, onClose }: { def: Cabi
           <span style={S("font-size:12px;color:#a89f8f;text-align:center")}>{t("gh.qrHint")}</span>
         </div>
       )}
-      <button type="button" onClick={async () => (sent(), setNote((await copyText(url)) ? t("gh.copied") : t("gh.copyFail")))} style={primaryBtn(th, 54)}>{t("gh.copy")}</button>
-      {note && <div role="status" style={S("font-size:13px;color:#7ee2a8;text-align:center")}>✓ {note}</div>}
+      <button type="button" onClick={() => (sent(), void copy(url, t("gh.copied")))} style={primaryBtn(th, 54)}>{t("gh.copy")}</button>
+      {note && <div role="status" style={{ ...S("font-size:13px;text-align:center"), color: manual ? "#ff8a7a" : "#7ee2a8" }}>{manual ? "✗" : "✓"} {note}</div>}
+      {manual && (
+        <textarea readOnly value={manual} aria-label={t("gh.copy")} onFocus={(e) => e.currentTarget.select()} rows={3}
+          style={S("width:100%;box-sizing:border-box;background:#0b0a08;color:#f3ecdf;border:1.5px solid #3a3328;border-radius:12px;font:500 16px 'IBM Plex Mono',monospace;padding:10px;resize:none")} />
+      )}
       <TapeSendPanel def={def} fragment={fragment} score={score} />
       <div style={S("font-size:12px;color:#a89f8f;text-align:center;line-height:1.45")}>{t("gh.note")}</div>
     </BottomSheet>

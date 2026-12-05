@@ -18,13 +18,23 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
     chunk of gas (§3). With `bond = 0` (sponsor tournaments) many fake top claims from many wallets would cost the
     watchtower gas.
   - Only claims that would rank in the top K need refuting.
-  - Recommended: a small bond (e.g. 0.001 OKB) on public tournaments, so the challenger's gas is covered.
+  - Recommended: a small bond (e.g. 0.001 OKB) on public tournaments, so the challenger's gas is covered. The bond
+    covers gas only if the challenger gets it back: won bonds are hub credit, and the watchtower now withdraws them
+    automatically (`--withdraw-min`, default 0.002 OKB). Without that, about 13 bonded fakes empty a 0.012 OKB wallet
+    (pre-launch audit 2026-12-05, contracts-2 / webflow-1).
+  - Decoy tournaments: anyone can create a funded (pool > 0), bond-0 tournament on our cabinets. A watchtower
+    without `--tids` would pay to challenge fakes there. Run it with `--tids` set to the tournaments we fund, and pause
+    `createTournament` (`setPaused`) once ours exist.
 - **Bots and replay copying.** Verification proves a replay is genuine. It does not prove a human played it.
   - Replay copying and prefix extension are blocked by commit–reveal (CONTRACTS.md §5.4, `test_copying_isBlocked`).
   - `perPlayerSeed` is **not** a copy protection: matching a 16-bit seed takes seconds (`sim/scripts/seed-grind.ts`).
   - Not stopped: several wallets per person, sharing a run off-chain, bots.
-- **Commit slots.** A tournament accepts 5,000 committers. With a zero bond, filling them costs only gas, so use a
-  non-zero bond on any funded tournament.
+- **Commit slots (open risk, pre-launch audit contracts-1).** A tournament accepts 5,000 committers. Bonds are
+  refunded to unrevealed commits, so a bond does **not** stop a fill: at 0.001 OKB someone can lock out late players
+  with 5,000 throwaway wallets for about 0.02-0.05 OKB of gas plus 5 OKB of capital that comes back. Players who
+  committed earlier still compete, the attacker still has to win with real runs, and no funds are lost. `setPaused`
+  does not help (it only blocks `createTournament`). Only a larger bond raises the capital needed; a contract fix
+  (per-tournament cap, or forfeiting unrevealed bonds) is future work.
 - **Seed grinding.** The seed comes from `blockhash(block.number − 1)` when `open`/`enter` runs. The caller can
   choose *when* to open, and the sequencer can see the hash early. The seed is the same for every player (or
   per-player with `perPlayerSeed`), so this only lets someone pick among layouts, and every player learns the seed

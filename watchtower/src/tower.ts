@@ -22,6 +22,8 @@ export type TowerOptions = {
   /** stop verifying and look for new claims after this long */
   passBudgetMs?: number;
   estimateGas?: boolean; minBalanceWei?: bigint; judge?: Judge;
+  /** withdraw won bonds (hub credit) back to the wallet once they reach this much; 0n turns it off. Default 0.002 OKB. */
+  withdrawMinWei?: bigint;
 };
 
 type Work = { id: bigint; tid: bigint; claim: Claim; receipt: Receipt; sim?: Simulated; done: boolean };
@@ -102,6 +104,11 @@ export class Tower {
   }
 
   // ------------------------------------------------------------------ discovery
+
+  /** true when limited to a tournament allowlist (--tids): --cabinets alone does not stop decoy tournaments on our cabinets. */
+  get filtered(): boolean {
+    return !!this.o.tids?.length;
+  }
 
   private selected(tid: bigint, t: Tournament): boolean {
     if (this.o.tids?.length && !this.o.tids.includes(tid)) return false;
@@ -264,6 +271,22 @@ export class Tower {
     const info = challengeInfo(r, w.id);
     this.save(w, { status: "voided", challenge: info, note: null });
     this.log.info(`claim ${w.id} VOIDED: ${info.verdict}, tx ${r.transactionHash}, gas ${r.gasUsed}`);
+    await this.reclaimBonds().catch((e) => this.log.alert("warn", "withdraw", `withdraw failed: ${errText(e)}`));
+  }
+
+  /**
+   * Bonds won by challenges are credited in the hub, not paid to the wallet. Pull them back so a flood of bonded fake
+   * claims pays for its own challenges instead of draining the wallet (audit contracts-2 / webflow-1).
+   */
+  async reclaimBonds(): Promise<void> {
+    const { chain, sender } = this.o;
+    const min = this.o.withdrawMinWei ?? 2_000_000_000_000_000n;
+    if (!sender || min === 0n) return;
+    const credit = await chain.credit(sender.address);
+    if (credit < min) return;
+    const data = encodeFunctionData({ abi: hubAbi, functionName: "withdraw", args: [] });
+    const r = await sender.send({ label: "withdraw won bonds", to: chain.hub, data, gas: 120_000n });
+    this.log.info(`withdrew ${credit} wei of won bonds: tx ${r.transactionHash} ${r.status}`);
   }
 
   /** The CLI's `challenge`. `fromChain`: a person decided that the chain's re-run counts where the simulator disagrees. */
@@ -321,6 +344,7 @@ export class Tower {
 
   private async checkBalance(): Promise<void> {
     if (!this.o.sender) return;
+    await this.reclaimBonds().catch((e) => this.log.alert("warn", "withdraw", `withdraw failed: ${errText(e)}`));
     this.balance = await this.o.sender.balance();
     const min = this.o.minBalanceWei ?? 10_000_000_000_000_000n;
     if (this.balance < min) this.log.alert("critical", "balance", `wallet ${this.o.sender.address} holds ${this.balance} wei, less than ${min}: challenges may fail`);

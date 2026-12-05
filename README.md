@@ -6,13 +6,22 @@ COIN-OP is an arcade on X Layer. The rules of each game are taped out as a TapeO
 
 ## Current status and risks
 
-The initial launch is **free play, replays and the proof page**. Prize tournaments are coming later; the COIN-OP
-engine, replay verifier and tournament hub are **not deployed on mainnet**. CARRY and BIT RAIN are live TapeOut
-circuits #3 and #4; see [the status log](docs/STATUS.md) for deployment evidence.
+Free play, replays, ghost challenges (TapeSend) and the proof page are live. The COIN-OP tournament contracts are
+**deployed on X Layer mainnet** (ReplayVerifier `0x769c…bB12`, CabinetEngine `0xbC71…26aF`, TournamentHub
+`0x5751…3Fd5`), and CARRY and BIT RAIN (TapeOut circuits #3 and #4) are listed with their coin boxes open. Season 0
+uses small prize pools sponsored by the COIN-OP team. Evidence for every deployment is in
+[the status log](docs/STATUS.md).
 
-**The COIN-OP contracts and TapeOut integrations are unaudited.** Tests and simulator parity are not a security
-audit. Upstream factory, container, site and messaging infrastructure can be upgraded by their owners, and future
-prize promotions may lose funds. See [the security notes](docs/SECURITY.md) and [verified research](docs/RESEARCH.md).
+**The COIN-OP contracts and TapeOut integrations are unaudited.** Tests, simulator parity and our own pre-launch
+review (2026-12-05) are not a security audit. Upstream factory, container, site and messaging infrastructure can be
+upgraded by their owners, and prize promotions may lose funds. Known limits:
+- Settlement is optimistic. A false score that nobody challenges before the challenge deadline is paid. Our
+  watchtower challenges automatically, and anyone can challenge with the public verifier.
+- One person can use several wallets, and verification proves that a run is genuine, not that a human played it.
+- Someone with many wallets can fill a tournament's 5,000 commit slots and lock out late players. Players who are
+  already in still compete, and no funds are lost.
+
+See [the security notes](docs/SECURITY.md) and [verified research](docs/RESEARCH.md).
 
 ## Files in this folder
 | File | What it is |

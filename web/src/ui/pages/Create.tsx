@@ -4,8 +4,8 @@
  */
 import { useState } from "react";
 import { OP_REF } from "@coin-op/sim";
-import { CabinetError, circuitFor, normalizeCabinet, type CabinetDef } from "../../engine/cabinet";
-import { pick, useI18n } from "../../lib/i18n";
+import { circuitFor, normalizeCabinet, type CabinetDef } from "../../engine/cabinet";
+import { pick, translate, useI18n, type MsgKey } from "../../lib/i18n";
 import { href, navigate } from "../../lib/router";
 import { S } from "../landing/css";
 import { LABEL, primaryBtn, quietBtn, themeOf } from "../app/kit";
@@ -13,30 +13,32 @@ import { LABEL, primaryBtn, quietBtn, themeOf } from "../app/kit";
 /** contracts/src/CabinetEngine.sol listing limits; gas per cell-tick measured on a fork (docs/CONTRACTS.md §6). */
 export const LIMITS = { maxTicks: 3600, maxHz: 60, maxChunkGas: 100_000_000, gasPerCellTick: 2392, chunkTicks: 30 };
 
-export type Lint = { ok: boolean; text: string };
+/** `text` is the English line; the page shows translate(key, vars) (EN/中文). */
+export type Lint = { ok: boolean; text: string; key: MsgKey; vars: Record<string, string | number> };
+const lint = (ok: boolean, key: MsgKey, vars: Record<string, string | number> = {}): Lint => ({ ok, key, vars, text: translate("en", key, vars) });
 export function lintCabinet(raw: unknown): { def: CabinetDef | null; lints: Lint[] } {
   const lints: Lint[] = [];
   let def: CabinetDef;
   try {
     def = normalizeCabinet(raw, "upload");
   } catch (e) {
-    return { def: null, lints: [{ ok: false, text: e instanceof CabinetError ? e.message : `not a cabinet file: ${(e as Error).message}` }] };
+    return { def: null, lints: [lint(false, "cr.l.notCabinet", { detail: (e as Error).message })] };
   }
-  lints.push({ ok: true, text: "CAB-1 v0: 21 inputs, 86 outputs" });
+  lints.push(lint(true, "cr.l.abi"));
   let c;
   try {
     c = circuitFor(def);
   } catch (e) {
-    lints.push({ ok: false, text: `netlist does not decode: ${(e as Error).message}` });
+    lints.push(lint(false, "cr.l.decode", { detail: (e as Error).message }));
     return { def: null, lints };
   }
   const refs = c.elements.filter((e) => e.op === OP_REF).length;
-  lints.push({ ok: true, text: `${c.info.gateCount - c.info.nState} NAND · ${c.info.nState} LATCH` });
-  if (refs) lints.push({ ok: false, text: `${refs} REF sub-circuits: the browser simulator and the cost limits here assume a flat netlist` });
+  lints.push(lint(true, "cr.l.cells", { nand: c.info.gateCount - c.info.nState, latch: c.info.nState }));
+  if (refs) lints.push(lint(false, "cr.l.refs", { n: refs }));
   const chunkGas = c.info.gateCount * LIMITS.gasPerCellTick * LIMITS.chunkTicks;
-  lints.push({ ok: chunkGas <= LIMITS.maxChunkGas, text: `30-tick dispute chunk ≈ ${(chunkGas / 1e6).toFixed(1)}M gas (listing limit 100M)` });
-  lints.push({ ok: def.maxTicks <= LIMITS.maxTicks, text: `round: ${def.maxTicks} ticks (limit ${LIMITS.maxTicks})` });
-  lints.push({ ok: def.tickHz <= LIMITS.maxHz, text: `${def.tickHz} ticks/s (limit ${LIMITS.maxHz})` });
+  lints.push(lint(chunkGas <= LIMITS.maxChunkGas, "cr.l.chunk", { gas: (chunkGas / 1e6).toFixed(1) }));
+  lints.push(lint(def.maxTicks <= LIMITS.maxTicks, "cr.l.ticks", { n: def.maxTicks, max: LIMITS.maxTicks }));
+  lints.push(lint(def.tickHz <= LIMITS.maxHz, "cr.l.hz", { n: def.tickHz, max: LIMITS.maxHz }));
   return { def: lints.every((l) => l.ok) ? def : null, lints };
 }
 
@@ -59,7 +61,7 @@ export function CreatePage() {
     try {
       setRes(lintCabinet(JSON.parse(await f.text())));
     } catch (e) {
-      setRes({ def: null, lints: [{ ok: false, text: `not JSON: ${(e as Error).message}` }] });
+      setRes({ def: null, lints: [lint(false, "cr.l.json", { detail: (e as Error).message })] });
     }
   };
   return (
@@ -78,7 +80,7 @@ export function CreatePage() {
       </div>
       <div style={S("background:#1a1712;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:6px")}>
         <span style={S("font:600 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>{t("cr.lint")}</span>
-        {res ? res.lints.map((l, i) => <span key={i} style={{ ...S("font:500 12px/1.7 'IBM Plex Mono',monospace;overflow-wrap:anywhere"), color: l.ok ? "#cfc6b6" : "#ff8a6b" }}>{l.ok ? "✓" : "✗"} {l.text}</span>)
+        {res ? res.lints.map((l, i) => <span key={i} style={{ ...S("font:500 12px/1.7 'IBM Plex Mono',monospace;overflow-wrap:anywhere"), color: l.ok ? "#cfc6b6" : "#ff8a6b" }}>{l.ok ? "✓" : "✗"} {t(l.key, l.vars)}</span>)
           : <span style={S("font-size:13px;color:#938a7a;line-height:1.5")}>{t("cr.lintEmpty")}</span>}
       </div>
       <label style={{ ...primaryBtn(th, 54), cursor: "pointer" }}>

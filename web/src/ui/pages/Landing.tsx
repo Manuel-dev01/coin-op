@@ -3,9 +3,10 @@
  * and layout. The scene logic is in ../landing/scene.ts and runs on the real chips. With reduced motion the scroll scene
  * is replaced by a static version of the same five panels (../landing/Static.tsx).
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cabinetById } from "../../cabinets";
-import { CONTRACTS, PROCESSOR, explorerAddress } from "../../config/deployments";
+import { COIN_BOXES, CONTRACTS, PROCESSOR, explorerAddress } from "../../config/deployments";
+import { deployment } from "../../lib/deployment";
 import { reducedMotion } from "../../lib/dom";
 import { shortAddr } from "../../lib/format";
 import { useI18n } from "../../lib/i18n";
@@ -16,6 +17,8 @@ import { LandingScene, type RefName, type Refs } from "../landing/scene";
 import { StaticScene } from "../landing/Static";
 
 const PAD = "clamp(16px,4vw,48px)";
+// Live tournament data for the cabinet decks: in the tournaments chunk, loaded only when contracts are deployed.
+const LandingDeck = lazy(() => import("./Tournaments").then((m) => ({ default: m.LandingDeck })));
 const scrollTo = (id: string) => (e: { preventDefault: () => void }) => {
   e.preventDefault();
   document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
@@ -57,9 +60,9 @@ export function Landing() {
     const r = refs.current.stageRef!.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top, r.width] as const;
   };
-  const panelPos = desk ? S("left:clamp(24px,5vw,80px);top:0;bottom:0;width:min(34vw,500px)") : S("left:20px;right:20px;top:58vh;bottom:16px");
+  const panelPos = desk ? S("left:clamp(24px,5vw,80px);top:0;bottom:0;width:min(34vw,500px)") : S("left:20px;right:20px;bottom:16px;max-height:calc(100% - 92px);overflow-y:auto");
   const panel = (k: RefName, kicker: string, title: string, body: string, extra: ReactNode) => (
-    <div ref={ref(k)} style={{ ...S("position:absolute;display:flex;flex-direction:column;gap:14px;opacity:0;pointer-events:none;z-index:6"), ...panelPos, justifyContent: desk ? "center" : "flex-start" }}>
+    <div ref={ref(k)} style={{ ...S("position:absolute;display:flex;flex-direction:column;gap:14px;opacity:0;pointer-events:none;z-index:6"), ...panelPos, justifyContent: desk ? "center" : "flex-end" }}>
       <div style={S("font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:#ffb547")}>{kicker}</div>
       <h2 style={S("margin:0;font:600 clamp(26px,3.4vw,52px)/1.05 'IBM Plex Sans','Noto Sans SC',sans-serif;letter-spacing:-.02em;text-wrap:balance")}>{title}</h2>
       <p style={S("margin:0;font-size:clamp(14px,1.2vw,17px);line-height:1.6;color:#cfc6b6;max-width:480px;text-wrap:pretty")}>{body}</p>
@@ -190,6 +193,7 @@ export function Landing() {
 }
 
 function Lower({ t, open, setOpen, refCab, factory }: { t: (typeof LANDING)["en"]; open: number; setOpen: (n: number) => void; refCab: (k: RefName) => (el: HTMLElement | null) => void; factory: `0x${string}` }) {
+  const live = deployment() !== null;
   const pix = [[1, 0, 1, 0, 0, 0, 0, 1, 0, 1, 0, 0], [1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1], [1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0], [1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 1, 0]];
   const sect = (extra: string) => ({ ...S(extra), padding: "clamp(56px,8vw,110px) clamp(16px,5vw,72px)" }) as CSSProperties;
   const kick = S("font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.12em;color:#ffb547");
@@ -206,7 +210,7 @@ function Lower({ t, open, setOpen, refCab, factory }: { t: (typeof LANDING)["en"
               <div style={kick}>{t.tK}</div>
               <h2 style={h2}>{t.tT}</h2>
             </div>
-            <div style={S("font-size:14px;color:#a89f8f;max-width:380px;line-height:1.5")}>{t.tNote}</div>
+            <div style={S("font-size:14px;color:#a89f8f;max-width:380px;line-height:1.5")}>{live ? <>{t.tNoteLive} <a href={href("tournaments")} style={S("color:#ffb547")}>{t.allT} ›</a></> : t.tNote}</div>
           </div>
           <div style={S("display:flex;flex-wrap:wrap;justify-content:center;gap:clamp(24px,5vw,72px);align-items:flex-end")}>
             {(["a", "b"] as const).map((k) => {
@@ -226,13 +230,24 @@ function Lower({ t, open, setOpen, refCab, factory }: { t: (typeof LANDING)["en"
                     <div style={S("font-size:14px;color:#cfc6b6;text-align:center")}>{A ? t.brDesc : t.caDesc}</div>
                   </div>
                   <div style={{ ...S("width:112%;max-width:calc(100vw - 24px);border-radius:10px 10px 4px 4px;padding:16px 18px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;box-shadow:0 20px 40px rgba(0,0,0,.5)"), background: c.deck }}>
-                    <div style={S("display:flex;justify-content:space-between;align-items:center;font:600 11px 'IBM Plex Mono',monospace")}>
-                      <span style={S("color:#a89f8f")}>○ {t.soonTag}</span>
-                    </div>
-                    <div style={S("display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font:500 10px 'IBM Plex Mono',monospace;color:#a89f8f")}>
-                      {stat(t.pool)}{stat(t.ends)}{stat(t.played)}
-                    </div>
-                    <a href={href("cabinet", A ? "bit-rain" : "carry")} style={{ ...S("height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer"), ...(A ? S("background:#ffb547;color:#1d1408;box-shadow:inset 0 -3px 0 #b97a1c") : S("border:1.5px solid #73d7f0;color:#73d7f0")) }}>{t.practice}</a>
+                    {(() => {
+                      const practiceLink = <a href={href("cabinet", A ? "bit-rain" : "carry")} style={{ ...S("height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer"), ...(A ? S("background:#ffb547;color:#1d1408;box-shadow:inset 0 -3px 0 #b97a1c") : S("border:1.5px solid #73d7f0;color:#73d7f0")) }}>{t.practice}</a>;
+                      const fallback = (
+                        <>
+                        <div style={S("display:flex;justify-content:space-between;align-items:center;font:600 11px 'IBM Plex Mono',monospace")}>
+                          <span style={S("color:#a89f8f")}>○ {t.soonTag}</span>
+                        </div>
+                        <div style={S("display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font:500 10px 'IBM Plex Mono',monospace;color:#a89f8f")}>
+                          {stat(t.pool)}{stat(t.ends)}{stat(t.played)}
+                        </div>
+                          {practiceLink}
+                        </>
+                      );
+                      if (!live) return fallback;
+                      const enterStyle = { ...S("height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:600;cursor:pointer"), ...S(A ? "background:#ffb547;color:#1d1408;box-shadow:inset 0 -3px 0 #b97a1c" : "background:#73d7f0;color:#062027;box-shadow:inset 0 -3px 0 #2f8aa0") };
+                      const quiet = <a href={href("cabinet", A ? "bit-rain" : "carry")} style={S("text-align:center;font-size:14px;color:#cfc6b6;min-height:32px;display:flex;align-items:center;justify-content:center")}>{t.practice} ›</a>;
+                      return <Suspense fallback={fallback}><LandingDeck cabinet={A ? "bit-rain" : "carry"} fallback={fallback} enterStyle={enterStyle} enterLabel={t.enterBtn} practice={quiet} /></Suspense>;
+                    })()}
                   </div>
                   <div style={{ ...S("width:96%;height:26px"), background: c.foot }} />
                 </div>
@@ -331,7 +346,7 @@ function Lower({ t, open, setOpen, refCab, factory }: { t: (typeof LANDING)["en"
           </div>
           <div style={S("display:flex;flex-direction:column;gap:10px;font:500 12px 'IBM Plex Mono',monospace;color:#a89f8f;min-width:min(260px,100%)")}>
             <div style={S("display:flex;justify-content:space-between;gap:16px")}><span>{t.fArcade}</span><a href={explorerAddress(PROCESSOR)} target="_blank" rel="noopener noreferrer" style={S("color:#f3ecdf")}>{shortAddr(PROCESSOR)} ↗</a></div>
-            <div style={S("display:flex;justify-content:space-between;gap:16px")}><span>{t.fBox}</span><span style={S("color:#f3ecdf")}>{t.fBoxNone}</span></div>
+            <div style={S("display:flex;justify-content:space-between;gap:16px")}><span>{t.fBox}</span><a href={explorerAddress(COIN_BOXES[0]!.address)} target="_blank" rel="noopener noreferrer" style={S("color:#f3ecdf")}>{shortAddr(COIN_BOXES[0]!.address)} ↗</a></div>
             <div style={S("display:flex;justify-content:space-between;gap:16px")}><span>{t.fTape}</span><a href={explorerAddress(factory)} target="_blank" rel="noopener noreferrer" style={S("color:#f3ecdf")}>{shortAddr(factory)} ↗</a></div>
             <a href={href("proof")} style={S("margin-top:6px")}>{t.allProof} ›</a>
           </div>

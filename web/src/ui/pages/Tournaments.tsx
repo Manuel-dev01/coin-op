@@ -3,7 +3,7 @@
  * and Settings (20). Behind the undeployed-contracts gate every tournament screen says "coming soon".
  * Commit-reveal states the designs lack are drawn in their style (components/Claim.tsx).
  */
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import {
   cabinetFor, useAction, useAttempts, useChainNow, useNetlistCheck, useStorageRisk, useTournament, useTournamentDef, useTournaments, type TournamentCtx,
 } from "../../lib/arena";
@@ -228,7 +228,13 @@ function Entry({ ctx, onConnect }: { ctx: TournamentCtx; onConnect: () => void }
   const tid = view.t.tid;
   const before = phase === "upcoming" || phase === "unopened" || phase === "live";
   if (w.status !== "connected")
-    return before ? <button type="button" onClick={onConnect} style={primaryBtn(th, 56)}>{t("t.connectToEnter")}</button> : null;
+    return before ? <button type="button" onClick={onConnect} style={primaryBtn(th, 56)}>{t("t.connectToEnter")}</button>
+      : phase === "reveal" ? (
+        <div style={S("background:#2a2410;border:1px solid #4a3f1a;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px")}>
+          <div style={S("font-size:14px;line-height:1.5")}>{t("t.connectToRevealBody")}</div>
+          <button type="button" onClick={onConnect} style={primaryBtn(th, 48)}>{t("t.connectToReveal")}</button>
+        </div>
+      ) : null;
   if (!s) return <Loading text={t("common.loading")} />;
   const entered = s.kind === "entered" || s.kind === "committed";
   return (
@@ -327,7 +333,7 @@ function Play({ ctx, def, seed }: { ctx: TournamentCtx; def: CabinetDef; seed: n
         onOver={(e) => setLast(add({ seed: e.seed, score: e.out.score, over: e.out.over, log: e.log }))}
         over={(session, snap) => (
           <div role="dialog" aria-label={t("cab.over")} style={S("position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center")}>
-            <div style={S("width:100%;max-width:520px;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-sizing:border-box")}>
+            <div className="sheet-max" style={S("width:100%;max-width:520px;overflow-y:auto;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-sizing:border-box")}>
               <div style={S("width:36px;height:4px;border-radius:2px;background:#3a3328;align-self:center")} />
               <div style={S("display:flex;justify-content:space-between;align-items:flex-start")}>
                 <div style={S("display:flex;flex-direction:column;gap:4px")}><span style={LABEL}>{t("cab.over")}</span><span style={{ ...S("font:400 56px/1 'Silkscreen',monospace"), color: th.col }}>{String(snap.out.score).padStart(3, "0")}</span></div>
@@ -384,12 +390,17 @@ export function MePage({ onConnect, tab }: { onConnect: () => void; tab?: string
         <a href={href("me", "ghosts")} aria-current={ghosts ? "page" : undefined} style={seg(ghosts)}>{t("me.tabGhosts")}</a>
       </nav>
       {ghosts ? (
-        <GhostList />
+        <GhostList onConnect={onConnect} />
       ) : !live ? (
         <ComingSoon title={t("me.noRuns")} body={t("me.launchBody")} cta={<a href={href("arcade")} style={S("color:#ffb547;font-weight:600;font-size:14px;text-decoration:none")}>{t("soon.practice")} ›</a>} />
       ) : w.status !== "connected" ? (
         <ComingSoon title={t("me.noRuns")} body={t("me.practice")} cta={<button type="button" onClick={onConnect} style={{ ...secondaryBtn(themeOf(undefined), 44), padding: "0 16px" }}>{t("wallet.connectShort")}</button>} />
       ) : origin.allowed ? <MyTournaments /> : <OriginGate path="#/me" />}
+      <nav aria-label={t("nav.more")} style={S("display:flex;gap:18px;flex-wrap:wrap;padding:6px 4px 0;font-size:14px")}>
+        <a href={href("sponsor")} style={S("color:#ffb547;text-decoration:none;min-height:32px;display:flex;align-items:center")}>{t("nav.sponsor")} ›</a>
+        <a href={href("create")} style={S("color:#cfc6b6;text-decoration:none;min-height:32px;display:flex;align-items:center")}>{t("nav.create")} ›</a>
+        <a href={href("about")} style={S("color:#cfc6b6;text-decoration:none;min-height:32px;display:flex;align-items:center")}>{t("nav.about")} ›</a>
+      </nav>
       {settings && <SettingsSheet onClose={() => setOpen(false)} />}
     </div>
   );
@@ -398,10 +409,23 @@ export function MePage({ onConnect, tab }: { onConnect: () => void; tab?: string
 function MyTournaments() {
   const { t } = useI18n();
   const l = useTournaments();
+  const [seen, setSeen] = useState<Record<string, boolean>>({});
+  const report = useCallback((tid: bigint, shown: boolean) => setSeen((m) => (m[tid.toString()] === shown ? m : { ...m, [tid.toString()]: shown })), []);
   if (!l.data) return <Loading text={l.error ? t("common.rpcNone") : t("common.loading")} />;
   const ids = l.data.items.slice(0, 8).map((s) => s.t.tid);
-  if (!ids.length) return <ComingSoon title={t("me.noRuns")} body={t("me.noRunsBody")} />;
-  return <div style={S("display:flex;flex-direction:column;gap:8px")}>{ids.map((id) => <MyRow key={id.toString()} tid={id} />)}</div>;
+  const toList = <a href={href("tournaments")} style={S("color:#ffb547;font-weight:600;font-size:14px;text-decoration:none")}>{t("nav.tournaments")} ›</a>;
+  if (!ids.length) return <ComingSoon title={t("me.noRuns")} body={t("me.noRunsBody")} cta={toList} />;
+  // Rows hide tournaments this wallet has not entered: show loading until they report, then an empty state if none showed.
+  const vals = ids.map((id) => seen[id.toString()]);
+  const empty = vals.every((v) => v === false);
+  const loading = !empty && !vals.some((v) => v === true);
+  return (
+    <div style={S("display:flex;flex-direction:column;gap:8px")}>
+      {ids.map((id) => <MyRow key={id.toString()} tid={id} report={report} />)}
+      {loading && <Loading text={t("common.loading")} />}
+      {empty && <ComingSoon title={t("me.noRuns")} body={t("me.noRunsBody")} cta={toList} />}
+    </div>
+  );
 }
 
 const STATUS: Partial<Record<string, [MsgKey, string, MsgKey]>> = {
@@ -417,10 +441,14 @@ const STATUS: Partial<Record<string, [MsgKey, string, MsgKey]>> = {
   won: ["me.s.won", "#7ee2a8", "me.a.track"],
   paid: ["me.s.paid", "#7ee2a8", "me.a.receipt"],
 };
-function MyRow({ tid }: { tid: bigint }) {
+function MyRow({ tid, report }: { tid: bigint; report: (tid: bigint, shown: boolean) => void }) {
   const { t, lang } = useI18n();
   const r = useTournament(tid);
   const s = r.data?.player;
+  const shown = r.data ? !!s && s.kind !== "notEntered" && !!STATUS[s.kind] : null;
+  useEffect(() => {
+    if (shown !== null) report(tid, shown);
+  }, [tid, shown, report]);
   if (!r.data || !s || s.kind === "notEntered" || !STATUS[s.kind]) return null;
   const [k, col, act] = STATUS[s.kind]!;
   const th = themeOf(r.data.def);
@@ -473,5 +501,38 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       <a href={href("about")} onClick={onClose} style={S("display:flex;justify-content:space-between;align-items:center;min-height:56px;font-size:15px;color:#f3ecdf;text-decoration:none")}><span>{t("set.limits")}</span><span style={S("color:#ffb547")}>›</span></a>
       <button type="button" onClick={onClose} style={S("height:44px;background:none;border:0;font-size:15px;color:#a89f8f;cursor:pointer")}>{t("common.close")}</button>
     </Sheet>
+  );
+}
+
+// ------------------------------------------------------------------ landing deck (audit ux-1)
+
+/**
+ * Landing cabinet deck when tournament contracts are deployed: the newest running or upcoming tournament on this cabinet,
+ * read from chain (pool, countdown, commits). Until one exists (or while loading) it renders `fallback` unchanged.
+ */
+export function LandingDeck({ cabinet, fallback, enterStyle, enterLabel, practice }: { cabinet: string; fallback: JSX.Element; enterStyle: CSSProperties; enterLabel: string; practice: JSX.Element }) {
+  const { t } = useI18n();
+  const l = useTournaments();
+  const now = useChainNow();
+  if (!l.data || now === null) return fallback;
+  const s = l.data.items
+    .filter((x) => cabinetFor(x.cabinet)?.id === cabinet && filterOf(phaseOf(x.t, now)) !== "ended")
+    .sort((a, b) => (a.t.tid < b.t.tid ? 1 : -1))[0];
+  if (!s) return fallback;
+  const phase = phaseOf(s.t, now);
+  const cd = countdown(s.t, phase, now);
+  return (
+    <>
+      <div style={S("display:flex;justify-content:space-between;align-items:center;font:600 11px 'IBM Plex Mono',monospace")}>
+        <PhaseBadge phase={phase} /><span style={S("color:#a89f8f")}>{t("t.n", { id: s.t.tid.toString() })} · {t("t.freeShort")}</span>
+      </div>
+      <div style={S("display:grid;grid-template-columns:repeat(3,1fr);gap:8px;font:500 10px 'IBM Plex Mono',monospace;color:#a89f8f")}>
+        <Stat k={t("t.pool")} v={`${formatUnits(s.t.pool, s.token.decimals)} ${s.token.symbol}`} big />
+        <Stat k={cd ? t(cd[0]) : t("t.end")} v={cd ? cd[1] : "—"} big />
+        <Stat k={t("t.committed")} v={s.commits} big />
+      </div>
+      <a href={href("tournament", s.t.tid.toString())} style={enterStyle}>{enterLabel}</a>
+      {practice}
+    </>
   );
 }

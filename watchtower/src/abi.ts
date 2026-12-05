@@ -21,6 +21,7 @@ export const hubAbi = parseAbi([
   "function credit(address) view returns (uint256)",
   "function challenge(uint256 claimId, uint256 chunkIndex, bytes stateAtChunkStart, bytes inputsPacked, bytes32[] checkpoints) returns (uint8 verdict)",
   "function finalize(uint256 tid)",
+  "function withdraw()",
   "function settle(uint256 tid)",
   "function settleLeg(uint256 tid, uint256 legIndex)",
   "event Claimed(uint256 indexed tid, uint256 indexed claimId, address indexed player, uint16 score, uint32 nTicks, uint16 seed, bytes inputsPacked, bytes32[] checkpoints)",

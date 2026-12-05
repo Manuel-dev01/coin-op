@@ -40,6 +40,8 @@ export const arenaEn = {
   "wallet.disconnect": "Disconnect",
 
   "werr.rejected": "Cancelled in the wallet. Nothing was sent.",
+  "t.connectToReveal": "Connect to reveal",
+  "t.connectToRevealBody": "Committed a run before the close? Connect the same wallet on this device to reveal it before the reveal window ends, or it cannot win.",
   "werr.pending": "A request is already open in your wallet. Finish it there.",
   "werr.notInstalled": "No wallet found in this browser.",
   "werr.wrongNetwork": "Your wallet is not on X Layer. Switch and try again.",
@@ -336,6 +338,8 @@ export const arenaZh: Record<keyof typeof arenaEn, string> = {
   "wallet.disconnect": "断开连接",
 
   "werr.rejected": "已在钱包中取消，没有发送任何内容。",
+  "t.connectToReveal": "连接以揭示",
+  "t.connectToRevealBody": "截止前提交过成绩？请在这台设备上连接同一个钱包，在揭示期结束前揭示，否则无法获奖。",
   "werr.pending": "钱包中已有一个待处理的请求，请先在钱包中完成。",
   "werr.notInstalled": "此浏览器中没有找到钱包。",
   "werr.wrongNetwork": "钱包不在 X Layer 网络，请切换后重试。",

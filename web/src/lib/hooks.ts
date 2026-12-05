@@ -23,13 +23,13 @@ export function usePlaySession(def: CabinetDef, seed: number, onOver?: (s: Snaps
     });
     const unbind = bindKeyboard(session.latch);
     const unlock = () => session.sfx.unlock();
-    window.addEventListener("keydown", unlock);
-    window.addEventListener("pointerdown", unlock);
+    // iOS WebKit (OKX in-app browser) only unlocks audio on touchend/click, not on pointerdown.
+    const UNLOCK = ["keydown", "pointerdown", "pointerup", "touchend", "click"] as const;
+    for (const e of UNLOCK) window.addEventListener(e, unlock);
     return () => {
       off();
       unbind();
-      window.removeEventListener("keydown", unlock);
-      window.removeEventListener("pointerdown", unlock);
+      for (const e of UNLOCK) window.removeEventListener(e, unlock);
       session.dispose();
     };
   }, [session]);

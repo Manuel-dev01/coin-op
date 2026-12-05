@@ -29,7 +29,7 @@ export function LangPill({ long }: { long?: boolean }) {
 
 export function Header({ wallet, desk, tab }: { wallet: ReactNode; desk: boolean; tab: Tab }) {
   const { t } = useI18n();
-  const links: [Exclude<Tab, null>, string][] = [["arcade", t("nav.play")], ["tournaments", t("nav.tournaments")], ["proof", t("nav.proof")], ["sponsor", t("nav.sponsor")], ["create", t("nav.create")]];
+  const links: [Exclude<Tab, null>, string][] = [["arcade", t("nav.play")], ["tournaments", t("nav.tournaments")], ["proof", t("nav.proof")], ["sponsor", t("nav.sponsor")], ["create", t("nav.create")], ["me", t("nav.me")]];
   if (desk)
     return (
       <header style={S("height:64px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 40px;border-bottom:1px solid #1f1b15;background:#100e0b;position:sticky;top:0;z-index:10")}>
@@ -58,7 +58,7 @@ export function BottomTabs({ tab }: { tab: Tab }) {
     ["arcade", "▦", t("nav.play"), true], ["tournaments", "◎", t("nav.tournaments"), false], ["proof", "✓", t("nav.proof"), false], ["me", "◐", t("nav.me"), false],
   ];
   return (
-    <nav aria-label="COIN-OP" style={S("position:fixed;left:0;right:0;bottom:0;z-index:10;height:68px;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #2e2921;background:#0b0a08;padding-bottom:6px;padding-bottom:max(6px, env(safe-area-inset-bottom))")}>
+    <nav aria-label="COIN-OP" className="tabbar" style={S("position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid #2e2921;background:#0b0a08;padding-bottom:6px;padding-bottom:max(6px, env(safe-area-inset-bottom))")}>
       {tabs.map(([k, g, l, pixel]) => (
         <a key={k} href={href(k)} aria-current={tab === k ? "page" : undefined} style={{ ...S("display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;text-decoration:none"), color: tab === k ? "#ffb547" : "#a89f8f", fontWeight: tab === k ? 600 : 400 }}>
           <span aria-hidden="true" style={pixel ? S("font:400 16px 'Silkscreen',monospace") : S("font-size:16px")}>{g}</span>{l}

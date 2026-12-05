@@ -8,6 +8,7 @@ import type { CabinetDef } from "../../engine/cabinet";
 import { KEYMAP } from "../../engine/input";
 import { parseSeed, randomSeed } from "../../engine/session";
 import { explorerTx } from "../../config/deployments";
+import { deployment } from "../../lib/deployment";
 import { usePlaySession } from "../../lib/hooks";
 import { pick, useI18n, type MsgKey } from "../../lib/i18n";
 import { href, navigate } from "../../lib/router";
@@ -45,7 +46,7 @@ export function CabinetInfo({ def }: { def: CabinetDef }) {
     <div style={{ ...S("display:flex;justify-content:space-between;padding:9px 12px;gap:12px"), borderBottom: last ? "none" : "1px solid #2e2921" }}><span style={S("color:#a89f8f")}>{k}</span><span>{v}</span></div>
   );
   return (
-    <div style={S("display:flex;flex-direction:column;min-height:100vh;max-width:520px;margin:0 auto;width:100%")}>
+    <div className="play-root" style={S("display:flex;flex-direction:column;max-width:520px;margin:0 auto;width:100%")}>
       <div style={S("display:flex;justify-content:space-between;align-items:center;padding:12px 16px;font-size:14px")}>
         <a href={href("arcade")} style={S("color:#a89f8f;text-decoration:none")}>‹ {t("nav.lobbyBack")}</a>
         <span style={S("display:flex;gap:8px;align-items:center")}><DemoBadge def={def} /><LangPill /></span>
@@ -76,7 +77,11 @@ export function CabinetInfo({ def }: { def: CabinetDef }) {
       </div>
       <div style={S("flex:none;padding:12px 16px 22px;display:grid;grid-template-columns:1fr 1.3fr;gap:10px;border-top:1px solid #1f1b15;margin-top:14px")}>
         <a href={href("cabinet", def.id)} style={{ ...secondaryBtn(th, 54), flexDirection: "column", fontSize: 15, borderRadius: 14 }}>{t("info.practice")}<span style={S("font:500 10px 'IBM Plex Mono',monospace;color:#a89f8f")}>{t("info.noWallet")}</span></a>
-        <div aria-disabled="true" style={disabledBtn(54)}>{t("info.enterT")}<span style={S("font:500 10px 'IBM Plex Mono',monospace;color:#938a7a")}>{t("common.soon")}</span></div>
+        {deployment() ? (
+          <a href={href("tournaments")} style={{ ...primaryBtn(th, 54), fontSize: 15, borderRadius: 14 }}>{t("info.enterT")}</a>
+        ) : (
+          <div aria-disabled="true" style={disabledBtn(54)}>{t("info.enterT")}<span style={S("font:500 10px 'IBM Plex Mono',monospace;color:#938a7a")}>{t("common.soon")}</span></div>
+        )}
       </div>
     </div>
   );
@@ -206,7 +211,7 @@ export function PlayScreen({ def, seed, tag, banner, quit, over, onOver, ghost }
   const lives = snap.out.lives;
   const msg = snap.phase === "ready" ? t("play.hintStart") : ended ? `${t("cab.over")}` : t("play.hintMove");
   return (
-    <div style={{ ...S("min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 30%,#1c1811 0%,#100e0b 70%);max-width:520px;margin:0 auto;width:100%;position:relative") }}>
+    <div className="play-root" style={{ ...S("display:flex;flex-direction:column;background:radial-gradient(120% 80% at 50% 30%,#1c1811 0%,#100e0b 70%);max-width:520px;margin:0 auto;width:100%;position:relative") }}>
       <div style={S("display:flex;justify-content:space-between;align-items:center;padding:12px 16px 4px")}>
         <a href={quit} style={S("font-size:14px;color:#a89f8f;text-decoration:none;min-height:44px;display:flex;align-items:center")}>✕ {t("play.quit")}</a>
         <div style={S("display:flex;gap:8px;align-items:center")}>
@@ -259,7 +264,7 @@ function GameOver({ def, session, snap }: { def: CabinetDef; session: Session; s
   const lives = snap.out.lives;
   return (
     <div role="dialog" aria-label={t("cab.over")} style={S("position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:center")}>
-      <div style={S("width:100%;max-width:520px;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;box-sizing:border-box")}>
+      <div className="sheet-max" style={S("width:100%;max-width:520px;overflow-y:auto;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 24px;padding-bottom:max(24px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;box-sizing:border-box")}>
         <div style={S("width:36px;height:4px;border-radius:2px;background:#3a3328;align-self:center")} />
         <div style={S("display:flex;justify-content:space-between;align-items:flex-start")}>
           <div style={S("display:flex;flex-direction:column;gap:4px")}>

@@ -35,11 +35,16 @@ export const KEYMAP: Record<string, ButtonName> = {
   KeyX: "B",
 };
 
+/** Typing in a field, or using a sheet shown over the game (TapeSend address, backups), is not game input. */
+const EDITABLE = "input,textarea,select,[contenteditable=''],[contenteditable='true'],[role=dialog]";
+export const typingTarget = (t: EventTarget | null): boolean =>
+  typeof (t as Element | null)?.closest === "function" && (t as Element).closest(EDITABLE) !== null;
+
 /** Wire keyboard events to a latch. Returns an unsubscribe function. */
 export function bindKeyboard(latch: InputLatch, target: Window = window): () => void {
   const kd = (e: KeyboardEvent) => {
     const b = KEYMAP[e.code];
-    if (!b) return;
+    if (!b || typingTarget(e.target)) return;
     e.preventDefault();
     if (!e.repeat) latch.down(b);
   };

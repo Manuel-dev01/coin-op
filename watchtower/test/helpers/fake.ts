@@ -29,6 +29,9 @@ export class FakeChain extends Chain {
   outputsHook: ((o: Uint8Array) => void) | null = null;
   floatEmpty = false;
   sent: string[] = [];
+  /** hub credit of the watchtower wallet, and the bond each successful challenge adds to it */
+  creditWei = 0n;
+  bondWon = 0n;
 
   constructor(readonly chip: Chip, readonly maxTicks = 270) {
     super(new RpcPool({ urls: ["http://127.0.0.1:1"], chainId: 196 }), HUB);
@@ -54,6 +57,7 @@ export class FakeChain extends Chain {
     return this.claims[Number(id) - 1]!;
   }
 
+  override credit = async () => this.creditWei;
   override tournamentCount = async () => 1n;
   override tournament = async () => ({ ...this.t });
   override challengeDeadline = async () => this.t.end + BigInt(this.t.revealWindow) + 1800n;
@@ -141,7 +145,8 @@ export class FakeChain extends Chain {
       send: async (tx: { label: string; data: Hex; gas: bigint }): Promise<TransactionReceipt> => {
         chain.sent.push(tx.label);
         const d = decodeFunctionData({ abi: hubAbi, data: tx.data });
-        if (d.functionName === "challenge") chain.c(d.args[0]).claim.status = 2;
+        if (d.functionName === "challenge") (chain.c(d.args[0]).claim.status = 2), (chain.creditWei += chain.bondWon);
+        if (d.functionName === "withdraw") chain.creditWei = 0n;
         if (d.functionName === "finalize") {
           chain.finalizeCalls++;
           chain.t.finalized = true;

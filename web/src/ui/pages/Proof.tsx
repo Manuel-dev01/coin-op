@@ -4,16 +4,17 @@
  * The design's "recent verifications" table has no data source yet, so it is left out.
  */
 import { useState, type ReactNode } from "react";
-import { CHAIN, CIRCUITS, CONTRACTS, DEPLOYMENT, PROCESSOR, SETUP_TXS, explorerAddress, explorerTx, type Hex } from "../../config/deployments";
+import { CHAIN, CIRCUITS, COIN_BOXES, CONTRACTS, DEPLOYMENT, PROCESSOR, SETUP_TXS, explorerAddress, explorerTx, type Hex } from "../../config/deployments";
 import type { VerifyReport } from "../../engine/verify";
 import { copyText } from "../../lib/dom";
 import { shortAddr } from "../../lib/format";
-import { pick, useI18n } from "../../lib/i18n";
+import { pick, useI18n, type MsgKey } from "../../lib/i18n";
 import { S } from "../landing/css";
 import { LABEL } from "../app/kit";
 import { useDesk } from "../app/Shell";
 
 const STEPS = 8;
+const KEYS: Record<string, MsgKey | undefined> = { processor: "proof.kProcessor", transistors: "proof.kTransistors", challengeRelay: "proof.kRelay", factory: "proof.kFactory" };
 type Step = { state: "todo" | "cur" | "done" | "fail"; value: string };
 
 function Row({ k, addr, tx, d, desk }: { k: string; addr?: Hex; tx?: Hex; d?: string; desk: boolean }) {
@@ -57,7 +58,7 @@ export function Proof() {
     try {
       const { verifyCircuitOnchain } = await import("../../engine/verify");
       const r = await verifyCircuitOnchain({
-        rpc: CHAIN.rpc,
+        rpc: CHAIN.rpcs,
         processor: PROCESSOR,
         circuitId: BigInt(cid),
         steps: STEPS,
@@ -89,7 +90,7 @@ export function Proof() {
     <div style={S("background:#1a1712;border:1px solid #2e2921;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px")}>
       <label style={S("display:flex;justify-content:space-between;align-items:center;gap:8px;font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>
         <span>{t("proof.runToCheck")}</span>
-        <select value={cid} disabled={busy} onChange={(e) => (setCid(Number(e.currentTarget.value)), setSteps(null), setRep(null))} style={S("background:#100e0b;color:#f3ecdf;border:1px solid #3a3328;border-radius:8px;font:500 12px 'IBM Plex Mono',monospace;padding:6px 8px;min-height:36px")}>
+        <select value={cid} disabled={busy} onChange={(e) => (setCid(Number(e.currentTarget.value)), setSteps(null), setRep(null))} style={S("background:#100e0b;color:#f3ecdf;border:1px solid #3a3328;border-radius:8px;font:500 16px 'IBM Plex Mono',monospace;padding:6px 8px;min-height:36px")}>
           {choices.map((c) => <option key={c.id} value={c.id}>{c.name} · #{c.id} · {c.cells.nand + c.cells.latch} {t("lobby.gatesWord")}</option>)}
         </select>
       </label>
@@ -114,21 +115,22 @@ export function Proof() {
       <button type="button" onClick={run} disabled={busy} style={{ ...S("cursor:pointer;height:50px;border-radius:12px;border:0;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:16px"), background: busy ? "#2a2419" : "#ffb547", color: busy ? "#938a7a" : "#1d1408", boxShadow: busy ? "none" : "inset 0 -3px 0 #b97a1c" }}>
         {busy ? t("proof.verifyRunning") : rep ? t("proof.again") : t("proof.verifyRun")}
       </button>
-      <div style={S("font-size:12px;line-height:1.5;color:#938a7a")}>{t("proof.how", { n: STEPS, rpc: CHAIN.rpc.replace("https://", "") })}</div>
+      <div style={S("font-size:12px;line-height:1.5;color:#938a7a")}>{t("proof.how", { n: STEPS + 4, rpc: (rep?.rpc ?? CHAIN.rpc).replace("https://", "") })}</div>
     </div>
   );
 
   const rows = (
     <div style={S("display:flex;flex-direction:column;border:1px solid #2e2921;border-radius:12px;overflow:hidden")}>
-      {CONTRACTS.map((c) => <Row key={c.key} k={c.key === "processor" ? t("proof.kProcessor") : c.key === "transistors" ? t("proof.kTransistors") : t("proof.kFactory")} addr={c.address} d={pick(lang, c.label)} desk={desk} />)}
-      {CIRCUITS.map((c) => <Row key={c.id} k={`#${c.id} ${c.name}`} tx={c.tx} d={`${c.cells.nand} NAND + ${c.cells.latch} LATCH · block ${c.block.toLocaleString("en-US")}`} desk={desk} />)}
+      {CONTRACTS.map((c) => <Row key={c.key} k={KEYS[c.key] ? t(KEYS[c.key]!) : pick(lang, c.label)} addr={c.address} d={pick(lang, c.label)} desk={desk} />)}
+      {CIRCUITS.map((c) => <Row key={c.id} k={`#${c.id} ${c.name}`} tx={c.tx} d={`${c.cells.nand} NAND + ${c.cells.latch} LATCH · ${t("proof.block")} ${c.block.toLocaleString("en-US")}`} desk={desk} />)}
       {(["hub", "engine", "verifier"] as const).map((k) => <Row key={k} k={{ hub: "TournamentHub", engine: "CabinetEngine", verifier: "ReplayVerifier" }[k]} addr={DEPLOYMENT[k] ?? undefined} d={DEPLOYMENT[k] ? "" : t("proof.notDeployed")} desk={desk} />)}
+      {COIN_BOXES.map((b) => <Row key={b.address} k={t("proof.kBox", { name: b.name })} addr={b.address} d={t("proof.boxD", { id: b.cabinetId, circuit: b.circuitId })} desk={desk} />)}
     </div>
   );
   const setup = (
     <details style={S("border:1px solid #2e2921;border-radius:12px;padding:0 12px")}>
       <summary style={S("cursor:pointer;min-height:44px;display:flex;align-items:center;font:600 11px 'IBM Plex Mono',monospace;letter-spacing:.08em;color:#a89f8f")}>{t("proof.setup")}</summary>
-      {SETUP_TXS.map((x) => <Row key={x.tx} k={pick(lang, x.label)} tx={x.tx} d={`gas ${x.gas.toLocaleString("en-US")}`} desk={desk} />)}
+      {SETUP_TXS.map((x) => <Row key={x.tx} k={pick(lang, x.label)} tx={x.tx} d={`${t("proof.gas")} ${x.gas.toLocaleString("en-US")}`} desk={desk} />)}
     </details>
   );
   const notes = (

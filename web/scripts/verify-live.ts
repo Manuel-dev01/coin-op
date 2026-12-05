@@ -3,7 +3,7 @@ import { CHAIN, VERIFY_TARGET } from "../src/config/deployments";
 import { verifyCircuitOnchain } from "../src/engine/verify";
 
 const r = await verifyCircuitOnchain({
-  rpc: CHAIN.rpc,
+  rpc: CHAIN.rpcs,
   processor: VERIFY_TARGET.processor,
   circuitId: process.argv[3] ? BigInt(process.argv[3]) : VERIFY_TARGET.circuitId,
   steps: Number(process.argv[2] ?? VERIFY_TARGET.steps),

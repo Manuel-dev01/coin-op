@@ -42,7 +42,8 @@ function Item({ m }: { m: InboxItem }) {
   return null;
 }
 
-export function Inbox() {
+/** onConnect opens the wallet sheet (it explains a missing wallet and offers the OKX deep link). */
+export function Inbox({ onConnect }: { onConnect?: () => void }) {
   const { t } = useI18n();
   const w = useWallet();
   useWalletDiscovery();
@@ -73,7 +74,7 @@ export function Inbox() {
         )}
       </div>
       {!account ? (
-        <button type="button" onClick={() => void wallet.connect().catch(() => {})} style={{ ...BOX, ...S("cursor:pointer;font:inherit;text-align:left;border-style:dashed") }}>
+        <button type="button" onClick={() => (onConnect ? onConnect() : void wallet.connect().catch(() => {}))} style={{ ...BOX, ...S("cursor:pointer;font:inherit;text-align:left;border-style:dashed") }}>
           <span style={S("color:#cfc6b6;font-size:13px")}>{t("me.inboxBody")}</span>
           <span style={S("color:#ffb547;font-size:13px;font-weight:600")}>{t("ib.connect")} ›</span>
         </button>

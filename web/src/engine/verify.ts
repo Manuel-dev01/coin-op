@@ -6,6 +6,7 @@
  */
 import { decodeFunctionResult, encodeFunctionData, keccak256, parseAbi, type Address, type Hex } from "viem";
 import { buildCircuit, bytesToHex, hexToBytes, OP_REF, decodeNetlist, step } from "@coin-op/sim";
+import { Rpc } from "./rpc";
 
 export const processorAbi = parseAbi([
   "function step(uint256 id, bytes state, bytes inputs) view returns (bytes, bytes)",
@@ -41,7 +42,8 @@ export type VerifyProgress = (msg: string, partial?: Partial<VerifyReport>) => v
 
 /** Inputs come from crypto.getRandomValues so every visitor checks a different trajectory. */
 export async function verifyCircuitOnchain(opts: {
-  rpc: string;
+  /** one endpoint or a fallback list (engine/rpc.ts: per-request timeout, retries, rotates on failure) */
+  rpc: string | readonly string[];
   processor: Address;
   circuitId: bigint;
   steps: number;
@@ -50,7 +52,8 @@ export async function verifyCircuitOnchain(opts: {
   delayMs?: number;
 }): Promise<VerifyReport> {
   const p = opts.onProgress ?? (() => {});
-  const rpc = jsonRpc(opts.rpc);
+  const client = new Rpc(opts.rpc);
+  const rpc = <T,>(method: string, params: unknown[]) => client.request<T>(method, params);
   const chainId = Number(await rpc<Hex>("eth_chainId", []));
   const blockHex = await rpc<Hex>("eth_blockNumber", []);
   const block = BigInt(blockHex);
@@ -70,7 +73,7 @@ export async function verifyCircuitOnchain(opts: {
   const simInfo = { ...c.info };
   const infoMatch =
     simInfo.nIn === chainInfo.nIn && simInfo.nOut === chainInfo.nOut && simInfo.nState === chainInfo.nState && simInfo.gateCount === chainInfo.gateCount;
-  const base = { rpc: opts.rpc, chainId, block, processor: opts.processor, circuitId: opts.circuitId, netlistBytes: bytes.length, netlistHash: keccak256(nl), chainInfo, simInfo, infoMatch };
+  const base = { rpc: client.url, chainId, block, processor: opts.processor, circuitId: opts.circuitId, netlistBytes: bytes.length, netlistHash: keccak256(nl), chainInfo, simInfo, infoMatch };
   p(`netlist ${bytes.length} bytes`, base);
 
   const steps: VerifyStep[] = [];
@@ -91,26 +94,4 @@ export async function verifyCircuitOnchain(opts: {
     if (opts.delayMs) await new Promise((r) => setTimeout(r, opts.delayMs));
   }
   return { ...base, steps, allMatch: infoMatch && steps.every((s) => s.match) };
-}
-
-/** Minimal JSON-RPC over fetch with retry on HTTP 429/5xx (the public RPC rate-limits per IP). */
-function jsonRpc(url: string) {
-  let id = 0;
-  return async function rpc<T>(method: string, params: unknown[]): Promise<T> {
-    for (let attempt = 0; ; attempt++) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params }),
-      });
-      if ((res.status === 429 || res.status >= 500) && attempt < 4) {
-        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
-        continue;
-      }
-      if (!res.ok) throw new Error(`${method}: HTTP ${res.status}`);
-      const j = (await res.json()) as { result?: T; error?: { message: string } };
-      if (j.error) throw new Error(`${method}: ${j.error.message}`);
-      return j.result as T;
-    }
-  };
 }

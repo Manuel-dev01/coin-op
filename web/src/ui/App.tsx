@@ -132,7 +132,7 @@ export function App() {
           <span>{t("common.offline")}</span>
         </div>
       )}
-      <main className={legacy ? "main" : undefined} id="main" tabIndex={-1} style={legacy ? undefined : { paddingBottom: !desk && !immersive ? 84 : 0, minHeight: "60vh" }}>
+      <main className={legacy ? "main" : !desk && !immersive ? "main-tabs" : undefined} id="main" tabIndex={-1} style={legacy ? undefined : { ...(desk || immersive ? { paddingBottom: 0 } : {}), minHeight: "60vh" }}>
         <Boundary key={page} text={t("err.screen")} retry={t("err.reload")}>
           <Suspense fallback={<p className="dim row" style={{ padding: 16 }}><Dots />{t("common.loading")}</p>}>{body}</Suspense>
         </Boundary>

@@ -12,20 +12,23 @@ const Dots = () => <span className="dots" aria-hidden="true"><i /><i /><i /></sp
 
 export function Sheet({ onClose, label, children }: { onClose: () => void; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Parents re-render every second (chain clock) with a new onClose: keep it in a ref so focus moves once, on open.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     ref.current?.focus();
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", k);
     return () => {
       window.removeEventListener("keydown", k);
       before?.focus?.();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div onClick={(e) => e.target === e.currentTarget && onClose()} style={S("position:fixed;top:0;left:0;right:0;bottom:0;z-index:30;background:rgba(11,10,8,.7);display:flex;align-items:flex-end;justify-content:center")}>
-      <div role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref} className="ld-sheet"
-        style={S("width:100%;max-width:480px;max-height:90vh;overflow-y:auto;box-sizing:border-box;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 26px;padding-bottom:max(26px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;outline:none")}>
+      <div role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} ref={ref} className="ld-sheet sheet-max"
+        style={S("width:100%;max-width:480px;overflow-y:auto;box-sizing:border-box;background:#221d16;border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.6),inset 0 1px 0 #3a3328;padding:10px 20px 26px;padding-bottom:max(26px, env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;outline:none")}>
         <div aria-hidden="true" style={S("width:36px;height:4px;border-radius:2px;background:#3a3328;align-self:center;flex:none")} />
         {children}
       </div>

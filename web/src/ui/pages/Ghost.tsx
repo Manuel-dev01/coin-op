@@ -104,7 +104,7 @@ function Landing({ def, ghost, name }: { def: CabinetDef; ghost: Ghost; name: st
   const secs = Math.round(def.maxTicks / def.tickHz);
   const play = ghostHash(def.id, ghost.fragment, name).replace(/(\?|$)/, "/play$1");
   return (
-    <div style={S("display:flex;flex-direction:column;min-height:100vh;max-width:520px;margin:0 auto;width:100%")}>
+    <div className="play-root" style={S("display:flex;flex-direction:column;max-width:520px;margin:0 auto;width:100%")}>
       <div style={S("display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0")}>
         <a href={href("arcade")} style={S("font:400 18px 'Silkscreen',monospace;color:#ffb547;text-decoration:none")}>COIN-OP</a>
         <span style={S("display:flex;gap:8px;align-items:center")}><DemoBadge def={def} /><LangPill /></span>

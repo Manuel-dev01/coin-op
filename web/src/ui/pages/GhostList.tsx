@@ -42,7 +42,7 @@ function Row({ e }: { e: GhostEntry }) {
   return <a href={ghostHash(e.cabinet, e.fragment, e.name)} style={box}>{body}</a>;
 }
 
-export function GhostList() {
+export function GhostList({ onConnect }: { onConnect?: () => void }) {
   const { t } = useI18n();
   const list = useGhosts();
   return (
@@ -53,7 +53,7 @@ export function GhostList() {
       ) : (
         list.map((e) => <Row key={`${e.dir}/${e.cabinet}/${e.fragment}`} e={e} />)
       )}
-      <Inbox />
+      <Inbox onConnect={onConnect} />
     </div>
   );
 }

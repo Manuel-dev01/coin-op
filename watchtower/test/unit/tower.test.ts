@@ -190,6 +190,20 @@ describe("challenging", () => {
     expect(c.sent).toEqual(["challenge claim 2", "challenge claim 3", "challenge claim 1"]);
   });
 
+  it("withdraws won bonds back to the wallet once they reach the threshold (audit contracts-2)", async () => {
+    const c = new FakeChain("carry");
+    c.bondWon = 10n ** 15n; // 0.001 OKB per fake
+    for (const s of [10, 900, 50]) c.add({ ...good.carry!, score: good.carry!.score + s }, SEED);
+    await tower(c).pass();
+    expect(c.sent).toEqual(["challenge claim 2", "challenge claim 3", "withdraw won bonds", "challenge claim 1"]);
+    expect(c.creditWei).toBe(10n ** 15n);
+    const off = new FakeChain("carry");
+    off.bondWon = 10n ** 15n;
+    for (const s of [10, 900]) off.add({ ...good.carry!, score: good.carry!.score + s }, SEED);
+    await tower(off, { withdrawMinWei: 0n }).pass();
+    expect(off.sent).toEqual(["challenge claim 2", "challenge claim 1"]);
+  });
+
   it("a claim someone else voided is recorded, not challenged", async () => {
     const c = fake();
     c.claims[0]!.claim.status = 2;

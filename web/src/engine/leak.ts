@@ -16,8 +16,16 @@ export type Secret = { inputsPacked: Hex; nTicks: number; salt?: Hex; seed?: num
 export class LeakError extends Error {}
 
 const bare = (h: string) => h.replace(/^0x/i, "").toLowerCase();
-/** All-equal nibbles (a run with no presses) also appear in ordinary ABI padding, so they cannot be matched. */
-const distinctive = (hex: string) => hex.length >= 16 && !/^(.)\1*$/.test(hex);
+/**
+ * Only match runs that cannot occur in ordinary ABI data. A run with no presses is all zeros, and a run with one or two
+ * presses near its start or end is a long zero run next to a small number: both appear in calldata padding (an
+ * argument of 1 or 32 next to a zero word) and would block every read (audit webflow-2). Such a run still cannot be
+ * claimed by anyone else: the commitment also binds the salt, which is always protected.
+ */
+const distinctive = (hex: string) => {
+  const core = hex.replace(/^0+|0+$/g, "");
+  return hex.length >= 16 && core.length >= 8 && core.replace(/0/g, "").length >= 4 && !/^(.)\1*$/.test(core);
+};
 
 export class LeakGuard {
   private scopes = new Map<string, { hex: Set<string>; text: Set<string> }>();

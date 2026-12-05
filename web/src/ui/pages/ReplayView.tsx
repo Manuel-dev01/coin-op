@@ -103,7 +103,7 @@ function Player({ def, replay }: { def: CabinetDef; replay: Replay }) {
   const marks = useMemo(() => replay.log.slice(0, p.last).map((b, i) => (b ? i : -1)).filter((i) => i >= 0), [replay, p.last]);
 
   const scrubber = (
-    <div style={S("position:relative;height:30px;flex:1")}>
+    <div style={S("position:relative;height:30px;min-height:30px;flex:1 1 auto")}>
       <div aria-hidden="true" style={S("position:absolute;left:0;right:0;top:0;height:10px")}>
         {marks.map((i) => <span key={i} style={{ position: "absolute", left: `${((i + 1) / Math.max(1, p.last)) * 100}%`, top: 0, width: 2, height: 10, background: th.col, opacity: 0.55 }} />)}
       </div>
@@ -114,9 +114,9 @@ function Player({ def, replay }: { def: CabinetDef; replay: Replay }) {
   );
   const controls = (
     <div style={S("display:flex;gap:8px")}>
-      <button type="button" aria-label={t("replay.prev")} onClick={() => (p.setPlaying(false), p.setT(p.t - 1))} style={S("cursor:pointer;width:48px;height:48px;border-radius:12px;background:#1a1712;border:0;color:#f3ecdf;font-size:14px")}>◀❚</button>
+      <button type="button" aria-label={t("replay.prev")} disabled={p.t <= 0} onClick={() => (p.setPlaying(false), p.setT(p.t - 1))} style={{ ...S("cursor:pointer;width:48px;height:48px;border-radius:12px;background:#1a1712;border:0;color:#f3ecdf;font-size:14px"), opacity: p.t <= 0 ? 0.4 : 1 }}>◀❚</button>
       <button type="button" aria-label={p.playing ? t("replay.pause") : t("replay.play")} onClick={() => p.setPlaying(!p.playing)} style={{ ...S("cursor:pointer;width:56px;height:48px;border-radius:12px;border:0;font-weight:700;font-size:15px"), background: th.col, color: th.ink }}>{p.playing ? "❚❚" : "▶"}</button>
-      <button type="button" aria-label={t("replay.next")} onClick={() => (p.setPlaying(false), p.setT(p.t + 1))} style={S("cursor:pointer;width:48px;height:48px;border-radius:12px;background:#1a1712;border:0;color:#f3ecdf;font-size:14px")}>❚▶</button>
+      <button type="button" aria-label={t("replay.next")} disabled={p.t >= p.last} onClick={() => (p.setPlaying(false), p.setT(p.t + 1))} style={{ ...S("cursor:pointer;width:48px;height:48px;border-radius:12px;background:#1a1712;border:0;color:#f3ecdf;font-size:14px"), opacity: p.t >= p.last ? 0.4 : 1 }}>❚▶</button>
     </div>
   );
   const speedPill = (
@@ -169,7 +169,7 @@ function Player({ def, replay }: { def: CabinetDef; replay: Replay }) {
       </div>
     );
   return (
-    <div style={S("display:flex;flex-direction:column;background:#0b0a08;min-height:100vh;padding-bottom:16px;max-width:560px;margin:0 auto;width:100%")}>
+    <div className="play-root" style={S("display:flex;flex-direction:column;background:#0b0a08;padding-bottom:16px;max-width:560px;margin:0 auto;width:100%")}>
       <div style={S("padding:12px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:8px")}><a href={href("cabinet", def.id)} style={S("font-size:14px;color:#a89f8f;text-decoration:none")}>‹ {t("replay.playIt")}</a><span style={S("display:flex;gap:8px;align-items:center")}>{status}<LangPill /></span></div>
       <div style={S("padding:10px 16px 0;display:flex;justify-content:space-between;align-items:baseline")}><span style={{ ...S("font:400 18px 'Silkscreen',monospace"), color: th.col }}>{pick(lang, def.name)}</span><span style={S("font:500 11px 'IBM Plex Mono',monospace;color:#a89f8f")}>{t("replay.seed", { seed: replay.seed })}</span></div>
       <div style={S("display:flex;gap:12px;padding:12px 16px 0;align-items:stretch")}>

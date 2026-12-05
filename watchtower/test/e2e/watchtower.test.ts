@@ -32,7 +32,8 @@ const cups = {} as Record<Chip, Cup>;
 const report: Record<string, unknown> = {};
 const ok = () => (a.mode = b.mode = "ok");
 const RPCS = () => `${a.url},${b.url}`;
-const base = (data: string, ...more: string[]) => ["--hub", w.hub, "--rpc", RPCS(), "--data", data, "--rps", "40", ...more];
+// --withdraw-min 0: these tests count transactions exactly; the automatic bond withdrawal has its own unit test.
+const base = (data: string, ...more: string[]) => ["--hub", w.hub, "--rpc", RPCS(), "--data", data, "--rps", "40", "--withdraw-min", "0", ...more];
 const once = (data: string, tid: bigint, ...more: string[]) => ["run", "--once", "--tids", String(tid), ...base(data, ...more)];
 const receipt = (data: string, id: bigint): Receipt => JSON.parse(readFileSync(join(data, `196-${w.hub.toLowerCase()}`, "receipts", `claim-${id}.json`), "utf8"));
 const inflight = (data: string) => join(data, `196-${w.hub.toLowerCase()}`, "inflight.json");

@@ -57,7 +57,7 @@ Alerts go to stderr, to `<data>/…/alerts.jsonl` and, if `ALERT_WEBHOOK` is set
 From `watchtower/` (Node 24, `pnpm install` at the repo root):
 ```
 pnpm coinop verify <claimId> --hub 0x… [--rpc url1,url2] [--json]
-pnpm coinop run --hub 0x… --rpc url1,url2 --data /var/lib/coinop --port 8788 [--cabinets 1,2] [--tids …]
+pnpm coinop run --hub 0x… --rpc url1,url2 --data /var/lib/coinop --port 8788 --tids <ours> [--withdraw-min 0.002]
 pnpm coinop run --send …              # also challenge, finalize, settle (needs WATCHTOWER_PK in the environment)
 pnpm coinop challenge <claimId> [--send] [--from-chain]
 ```
@@ -154,10 +154,12 @@ supplied as an `eth_call` state override, because ours is not deployed. Rounds a
     rejects a transaction unless gas limit × max fee is covered up front (≈ 0.0015 OKB for one BIT RAIN challenge
     at 2× base).
   - It alerts below `--min-balance` (default 0.01 OKB).
-  - Bonds won from challenges are credited in the hub and can be withdrawn with `withdraw()`. The watchtower does
-    not do that itself.
-- **Allowlist:** set `--cabinets` (ours) or `--tids`. Anyone can create a tournament on any listed cabinet (pool
-  > 0), so without a filter dust tournaments can make it work for nothing.
+  - Bonds won from challenges are credited in the hub. The watchtower withdraws them itself once they reach
+    `--withdraw-min` (default 0.002 OKB; 0 turns it off), after a challenge and on every balance check, so bonded fakes
+    pay for their own challenges. Before this (audit 2026-12-05) about 13 fakes emptied a 0.012 OKB wallet.
+- **Allowlist: use `--tids`.** Anyone can create a tournament on any listed cabinet (pool > 0, any bond), including
+  ours, so `--cabinets` filters nothing useful. Send mode without `--tids` logs a warning. Also pause
+  `createTournament` on the hub once our tournaments exist (it does not affect running tournaments).
 - **First mainnet transaction of each kind** (first challenge, first finalize, first settle) needs the user's
   approval (CLAUDE.md rule 4). Run in dry-run mode first, and check that `coinop verify` agrees on real claims.
 - **Monitoring:** `ALERT_WEBHOOK` (e.g. a Telegram or Slack relay), `/status.json`, and `alerts.jsonl`.

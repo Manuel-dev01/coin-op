@@ -58,7 +58,7 @@ export function SponsorPage() {
       <h1 style={S("margin:0;font-weight:600;font-size:22px")}>{t("sp.title")}</h1>
       <label style={S("display:flex;justify-content:space-between;align-items:center;background:#1a1712;border-radius:12px;padding:12px;gap:8px")}>
         <span style={{ ...S("font:400 15px 'Silkscreen',monospace"), color: th.col }}>{def ? pick(lang, def.name) : "—"}</span>
-        <select value={cab} onChange={(e) => setCab(e.currentTarget.value)} aria-label={t("sp.change")} style={S("background:#100e0b;color:#a89f8f;border:1px solid #3a3328;border-radius:8px;font-size:13px;padding:6px 8px;min-height:36px")}>
+        <select value={cab} onChange={(e) => setCab(e.currentTarget.value)} aria-label={t("sp.change")} style={S("background:#100e0b;color:#a89f8f;border:1px solid #3a3328;border-radius:8px;font-size:16px;padding:6px 8px;min-height:36px")}>
           {real.map((c) => <option key={c.id} value={c.id}>{pick(lang, c.name)}</option>)}
         </select>
       </label>

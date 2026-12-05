@@ -113,7 +113,7 @@ export function ImportBox({ ctx }: { ctx: TournamentCtx }) {
       <span style={LABEL}>{t("backup.import").toUpperCase()}</span>
       <div style={S("font-size:13px;line-height:1.5;color:#a89f8f")}>{t("backup.importHint")}</div>
       <textarea value={text} aria-label={t("backup.import")} autoComplete="off" spellCheck={false} onChange={(e) => setText(e.currentTarget.value)}
-        style={S("width:100%;min-height:80px;box-sizing:border-box;background:#0b0a08;color:#f3ecdf;border:1.5px solid #3a3328;border-radius:12px;font:500 12px 'IBM Plex Mono',monospace;padding:10px")} />
+        style={S("width:100%;min-height:80px;box-sizing:border-box;background:#0b0a08;color:#f3ecdf;border:1.5px solid #3a3328;border-radius:12px;font:500 16px 'IBM Plex Mono',monospace;padding:10px")} />
       <div style={S("display:grid;grid-template-columns:1fr 1fr;gap:10px")}>
         <button type="button" disabled={!text.trim()} onClick={() => run(text)} style={{ ...primaryBtn(T, 48), opacity: text.trim() ? 1 : 0.5 }}>{t("backup.importBtn")}</button>
         <label style={{ ...quietBtn(48), cursor: "pointer" }}>

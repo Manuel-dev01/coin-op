@@ -18,7 +18,7 @@ const en = {
   c1real: "BIT RAIN · circuit #{id} · {nand} NAND · {latch} LATCH. One cell per gate, lit when its output is 1.",
   c2k: "02 · THE REFEREE", c2t: "Only your presses leave your phone.",
   // CHANGED: a claim is re-run on chain when someone challenges it, not before every payout.
-  c2b: "These are the real input and output pins of the run above. A claim is exactly these input bits. Anyone can have the chip replay them on-chain, and a claim that does not reach its score is thrown out before anything is paid.",
+  c2b: "These are the real input and output pins of the run above. A claim is exactly these input bits. Anyone can have the chip replay them on-chain, and a claim that does not reach its score can be challenged and thrown out before anything is paid.",
   trYou: "YOUR RUN · HIGHLIGHTED TICKS ARE YOURS", trAttract: "AUTOPLAY RUN · PLAY ABOVE TO SEE YOUR OWN BITS",
   c3k: "03 · THE BANK", c3t: "The coin box pays. Nobody else can.",
   // CHANGED: commit-reveal and an optimistic challenge window, then anyone settles.
@@ -45,6 +45,8 @@ const en = {
   // CHANGED (launch scope): no prize tournaments at launch.
   tNote: "Prize tournaments come later. Both cabinets are open for free practice now: no wallet, no sign-up.",
   soonTag: "COMING SOON",
+  tNoteLive: "Sponsors fund the prizes and the coin box pays out on chain. Entry is free; practice first with no wallet and no sign-up.",
+  allT: "All tournaments",
   brDesc: "Catch the 1s. Dodge the glitches.", caDesc: "Hit A as the carry pulse crosses the gate.",
   notLive: "NOT LIVE YET", live: "LIVE", free: "FREE ENTRY", pool: "POOL", ends: "ENDS IN", played: "COMMITTED",
   practice: "Practice now", enterBtn: "Enter",
@@ -73,7 +75,7 @@ const en = {
   faq: [
     ["Do I need crypto to play?", "No. Practice is free with no wallet and no sign-up. To enter a prize tournament you connect OKX Wallet and need a little OKB for gas and a refundable bond."],
     ["Is this gambling?", "No. Entry is free and sponsors fund the prizes. You win by playing well."],
-    ["How can a chip check my game?", "The game is a circuit of NAND gates and latches taped out on X Layer. Your button presses are the claim; anyone can have the chip replay them on-chain, and a claim that does not match is thrown out."],
+    ["How can a chip check my game?", "The game is a circuit of NAND gates and latches taped out on X Layer. Your button presses are the claim; anyone can have the chip replay them on-chain during the challenge window, and a claim that does not match is thrown out."],
     ["Why do I have to come back after the close?", "So that nobody can copy your run while the tournament is open. Before the close you commit a sealed fingerprint; after it you reveal the run. Save the backup when you commit."],
     ["Why is there a wait before I'm paid?", "After the reveal window there's a 30-minute challenge window when anyone can dispute a run. Then anyone can send the settlement, and the coin box pays."],
     ["What stops bots?", "Not everything. Replays prove a score is real, not who played it. One entry per wallet per tournament limits the damage."],
@@ -96,7 +98,7 @@ const zh: Dict = {
   c1hint: "把放大镜移到屏幕上，看看里面。",
   c1real: "BIT RAIN · 电路 #{id} · {nand} 个 NAND · {latch} 个 LATCH。每个格子是一个门，输出为 1 时亮起。",
   c2k: "02 · 裁判", c2t: "离开你手机的，只有按键。",
-  c2b: "这些是上面那一局真实的输入和输出引脚。一份成绩就是这些输入比特。任何人都可以让芯片在链上重放它们，达不到所报分数的成绩会在付款前被移除。",
+  c2b: "这些是上面那一局真实的输入和输出引脚。一份成绩就是这些输入比特。任何人都可以让芯片在链上重放它们，达不到所报分数的成绩可以被挑战，并在付款前被移除。",
   trYou: "你的这一局 · 高亮部分是你的按键", trAttract: "自动演示局 · 在上方玩一局，就能看到你自己的比特",
   c3k: "03 · 银行", c3t: "只有投币箱能付款，别人都不能。",
   c3b: "每台街机的奖金都存放在它自己的投币箱里。截止前成绩是密封的，截止后再揭示。之后 30 分钟内任何人都可以让芯片重跑某份成绩，期满后投币箱向成立的成绩付款。",
@@ -120,6 +122,8 @@ const zh: Dict = {
   tK: "今日场内", tT: "赞助比赛",
   tNote: "有奖比赛稍后推出。两台街机现在都可以免费练习：无需钱包，无需注册。",
   soonTag: "即将推出",
+  tNoteLive: "奖金由赞助方提供，投币箱在链上付款。参赛免费；可以先练习，无需钱包和注册。",
+  allT: "全部比赛",
   brDesc: "接住 1，躲开故障。", caDesc: "进位脉冲经过目标门时按下 A。",
   notLive: "尚未开放", live: "进行中", free: "免费参赛", pool: "奖池", ends: "剩余", played: "已提交",
   practice: "立即练习", enterBtn: "参赛",
@@ -147,7 +151,7 @@ const zh: Dict = {
   faq: [
     ["玩游戏需要加密货币吗？", "不需要。练习免费，无需钱包和注册。参加有奖比赛时需要连接 OKX 钱包，并准备少量 OKB 用于 Gas 和可退还的保证金。"],
     ["这是赌博吗？", "不是。参赛免费，奖金由赞助方提供。靠玩得好获胜。"],
-    ["芯片怎么检查我的游戏？", "游戏是一个由与非门和锁存器组成、在 X Layer 上流片的电路。你的按键就是成绩；任何人都可以让芯片在链上重放它们，对不上的成绩会被移除。"],
+    ["芯片怎么检查我的游戏？", "游戏是一个由与非门和锁存器组成、在 X Layer 上流片的电路。你的按键就是成绩；任何人都可以在异议期内让芯片在链上重放它们，对不上的成绩会被移除。"],
     ["为什么截止后还要回来？", "为了在比赛进行中没有人能抄你的这一局。截止前你提交密封的指纹，截止后再揭示。提交时请保存备份。"],
     ["为什么付款前要等待？", "揭示期之后有 30 分钟的异议期，任何人都可以对成绩提出异议。之后任何人都可以发送结算，由投币箱付款。"],
     ["怎么防止机器人？", "无法完全防止。回放证明分数是真的，但不能证明是谁在玩。每个钱包每场比赛限参赛一次，以限制影响。"],

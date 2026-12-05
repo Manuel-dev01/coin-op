@@ -269,3 +269,9 @@ details p { padding-bottom: var(--s-3); color: var(--soft); }
 .ld-sheet { animation: up 320ms cubic-bezier(0.2, 0.8, 0.2, 1) 1; }
 .rp-scrub { -webkit-appearance: auto; }
 html.rm *, html.rm *::before, html.rm *::after { animation: none !important; transition: none !important; }
+/* Audit fixes (mobile): dynamic viewport units with vh fallbacks (S() keeps only the last duplicate key, so these live here) */
+.play-root { min-height: 100vh; min-height: 100svh; }
+.sheet-max { max-height: 90vh; max-height: 90dvh; }
+.sheet-max-92 { max-height: 92vh; max-height: 92dvh; }
+.tabbar { height: calc(68px + env(safe-area-inset-bottom)); }
+.main-tabs { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }

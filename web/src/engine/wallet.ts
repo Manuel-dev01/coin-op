@@ -23,6 +23,19 @@ export type WalletErrorCode =
   | "disconnected" // 4900 / 4901
   | "insufficientFunds"
   | "failed";
+/**
+ * A wallet prompt that never settles (some in-app browsers drop a dismissed prompt) would leave Connect / Switch stuck
+ * until reload: give up after PROMPT_TIMEOUT_MS so the button works again. A late answer is ignored.
+ */
+export const PROMPT_TIMEOUT_MS = 90_000;
+function answered<T>(p: Promise<T>, ms = PROMPT_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new WalletError("pending", "the wallet did not answer")), ms);
+  });
+  return Promise.race([p, late]).finally(() => clearTimeout(timer));
+}
+
 export class WalletError extends Error {
   constructor(readonly code: WalletErrorCode, message: string, readonly data?: Hex) {
     super(message);
@@ -190,7 +203,7 @@ export class WalletStore {
     if (this.state.status === "connecting") throw new WalletError("pending", "already connecting");
     this.set({ status: "connecting", error: null });
     try {
-      const accounts = (await o.provider.request({ method: "eth_requestAccounts" })) as Address[];
+      const accounts = (await answered(o.provider.request({ method: "eth_requestAccounts" }))) as Address[];
       if (!accounts?.[0]) throw new WalletError("rejected", "the wallet shared no account");
       await this.adopt(o, accounts[0]);
       return accounts[0];
@@ -270,10 +283,10 @@ export class WalletStore {
       this.set({ switching: true, error: null });
       const params = [{ chainId: hexChain(want) }];
       try {
-        await w.provider.request({ method: "wallet_switchEthereumChain", params });
+        await answered(w.provider.request({ method: "wallet_switchEthereumChain", params }));
       } catch (e) {
         if (!isUnknownChain(e)) throw e;
-        await w.provider.request({
+        await answered(w.provider.request({
           method: "wallet_addEthereumChain",
           params: [{
             chainId: hexChain(want),
@@ -282,7 +295,7 @@ export class WalletStore {
             rpcUrls: [this.chain.rpc],
             blockExplorerUrls: [this.chain.explorer],
           }],
-        });
+        }));
         // Adding does not always switch.
         if ((await current()) !== want) await w.provider.request({ method: "wallet_switchEthereumChain", params });
       }

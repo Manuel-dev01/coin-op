@@ -21,7 +21,7 @@ type Phase =
   | { k: "error"; msg: string };
 
 const ROW = S("display:flex;justify-content:space-between;align-items:center;gap:10px;background:#1a1712;border-radius:12px;padding:10px 12px;color:#938a7a;font-size:13px");
-const INPUT = S("width:100%;box-sizing:border-box;background:#100e0b;border:1px solid #3a3328;border-radius:10px;padding:12px;color:#f3ecdf;font:500 13px 'IBM Plex Mono',monospace;min-height:44px");
+const INPUT = S("width:100%;box-sizing:border-box;background:#100e0b;border:1px solid #3a3328;border-radius:10px;padding:12px;color:#f3ecdf;font:500 16px 'IBM Plex Mono',monospace;min-height:44px");
 const LINK = S("color:#ffb547;font-weight:600;text-decoration:none");
 
 export function TapeSendPanel({ def, fragment, score }: { def: CabinetDef; fragment: string; score: number }) {
