@@ -4,6 +4,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createElement as h, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
+// These screens are tested in their "not live" state; the mainnet deployment is covered in tapesend-flow.test.ts.
+vi.mock("../src/lib/deployment", () => ({ deployment: () => null }));
 import { hexToBytes } from "@coin-op/sim";
 import { DICT, I18nProvider } from "../src/lib/i18n";
 import { duration, formatUnits, windowText } from "../src/lib/format";

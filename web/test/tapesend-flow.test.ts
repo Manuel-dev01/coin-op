@@ -4,7 +4,9 @@ import { normalizeCabinet, circuitFor } from "../src/engine/cabinet";
 import { runReplay } from "../src/engine/machine";
 import { replayToFragment, encodeReplay } from "../src/engine/replay";
 import { relayAbi } from "../src/engine/tapesend";
-import { TAPESEND_RELAY, CONTRACTS } from "../src/config/deployments";
+import { TAPESEND_RELAY, CONTRACTS, CHAIN } from "../src/config/deployments";
+import { deployment } from "../src/lib/deployment";
+import { Rpc } from "../src/engine/rpc";
 import { parseRecipient, requestCalldata } from "../src/lib/tapesendFlow";
 import carry from "../src/cabinets/carry.json";
 
@@ -38,5 +40,30 @@ describe("tapesendFlow", () => {
   it("points at the deployed relay and lists it on the proof page", () => {
     expect(TAPESEND_RELAY).toBe("0xda55eb83a9801Cb29E4b33277990D9C408FaEc35");
     expect(CONTRACTS.some((c) => c.address === TAPESEND_RELAY)).toBe(true);
+  });
+
+  it("talks to the mainnet contracts over three RPC operators", () => {
+    expect(deployment()).toEqual({
+      rpc: CHAIN.rpcs, local: false,
+      hub: "0x5751d48dBdda49bAC6360f14186842E77B5D3Fd5", engine: "0xbC719517ee2093c1486C4e0D0De38A88467426aF", verifier: "0x769ce8134685757d59621Cd5a9c52163aBE8bB12",
+    });
+    expect(CHAIN.rpcs.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("Rpc falls over to the next endpoint and sticks with the one that answered", async () => {
+    const hits: string[] = [];
+    const fetch = (async (url: string) => {
+      hits.push(url);
+      if (url === "http://a") throw new TypeError("fetch failed");
+      if (url === "http://b") return new Response("busy", { status: 503 });
+      return new Response(JSON.stringify({ jsonrpc: "2.0", id: 1, result: "0x10" }), { status: 200 });
+    }) as unknown as typeof globalThis.fetch;
+    const rpc = new Rpc(["http://a", "http://b", "http://c"], { fetch, minIntervalMs: 0, sleep: async () => {} });
+    expect(await rpc.request("eth_blockNumber", [])).toBe("0x10");
+    expect(hits).toEqual(["http://a", "http://b", "http://c"]);
+    expect(rpc.url).toBe("http://c");
+    hits.length = 0;
+    await rpc.request("eth_blockNumber", []);
+    expect(hits).toEqual(["http://c"]);
   });
 });

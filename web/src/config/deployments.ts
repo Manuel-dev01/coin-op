@@ -8,6 +8,8 @@ export const CHAIN = {
   id: 196,
   name: "X Layer",
   rpc: "https://rpc.xlayer.tech",
+  /** Read endpoints for the app, in order: OKX's public RPC, then two independent operators (OKX's had outages). */
+  rpcs: ["https://rpc.xlayer.tech", "https://xlayer.drpc.org", "https://196.rpc.thirdweb.com"],
   explorer: "https://www.okx.com/web3/explorer/xlayer",
 } as const;
 
@@ -87,9 +89,9 @@ export const VERIFY_TARGET = { processor: PROCESSOR, circuitId: 1n, steps: 8 } a
 export const DEWEB: { processorNumber: number; lobbySiteId: number | null } = { processorNumber: 441, lobbySiteId: 1 };
 
 export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | null } = {
-  hub: null,
-  engine: null,
-  verifier: null,
+  hub: "0x5751d48dBdda49bAC6360f14186842E77B5D3Fd5",
+  engine: "0xbC719517ee2093c1486C4e0D0De38A88467426aF",
+  verifier: "0x769ce8134685757d59621Cd5a9c52163aBE8bB12",
 };
 
 /**

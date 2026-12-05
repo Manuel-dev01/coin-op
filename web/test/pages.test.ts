@@ -1,7 +1,9 @@
 // Server-render smoke test: every page renders without throwing, and the DEMO cabinet is labelled.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createElement as h, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
+// These screens are tested in their "not live" state; the mainnet deployment is covered in tapesend-flow.test.ts.
+vi.mock("../src/lib/deployment", () => ({ deployment: () => null }));
 import { I18nProvider } from "../src/lib/i18n";
 import { Lobby } from "../src/ui/pages/Lobby";
 import { Proof } from "../src/ui/pages/Proof";

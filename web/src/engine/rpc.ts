@@ -38,7 +38,16 @@ export class Rpc {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
 
-  constructor(readonly url: string, private readonly o: RpcOptions = {}) {
+  /** The endpoints, tried in turn on network errors, 429 and 5xx; the last one that answered is tried first. */
+  readonly urls: string[];
+  private current = 0;
+  get url(): string {
+    return this.urls[this.current]!;
+  }
+
+  constructor(url: string | readonly string[], private readonly o: RpcOptions = {}) {
+    this.urls = typeof url === "string" ? [url] : [...url];
+    if (this.urls.length === 0) throw new RpcError("no RPC URL");
     this.interval = o.minIntervalMs ?? 200;
     this.retries = o.retries ?? 4;
     this.timeoutMs = o.timeoutMs ?? 15_000;
@@ -58,14 +67,17 @@ export class Rpc {
     const body = JSON.stringify({ jsonrpc: "2.0", id: ++this.id, method, params });
     this.o.guard?.(body);
     let last = "";
+    const start = this.current;
     for (let attempt = 0; attempt <= this.retries; attempt++) {
-      if (attempt > 0) await this.sleep(400 * 2 ** (attempt - 1));
+      const at = (start + attempt) % this.urls.length;
+      // Back off only once every endpoint has been tried in this round.
+      if (attempt > 0 && at === start) await this.sleep(400 * 2 ** (Math.floor(attempt / this.urls.length) - 1));
       await this.slot();
       let j: { result?: T; error?: { message?: string; code?: number; data?: unknown } };
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
       try {
-        const res = await (this.o.fetch ?? fetch)(this.url, {
+        const res = await (this.o.fetch ?? fetch)(this.urls[at]!, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body,
@@ -93,6 +105,7 @@ export class Rpc {
         }
         throw new RpcError(msg, j.error.code, data);
       }
+      this.current = at;
       return j.result as T;
     }
     throw new RpcUnavailable(`${method}: ${last}`);

@@ -11,7 +11,7 @@ import { cabinetIdOf, challengeRef, fragmentToBlob, readInbox, relayAbi, relayRe
 import { leakGuard } from "./app";
 
 let rpcInstance: Rpc | null = null;
-const rpc = () => (rpcInstance ??= new Rpc(CHAIN.rpc, { guard: (b) => leakGuard.check(b) }));
+const rpc = () => (rpcInstance ??= new Rpc(CHAIN.rpcs, { guard: (b) => leakGuard.check(b) }));
 
 /** "0x…" or the X Layer display form "XKO…" → checksummed address; null if it is not one (or the checksum is wrong). */
 export function parseRecipient(s: string): Address | null {
