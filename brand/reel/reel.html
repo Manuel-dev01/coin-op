@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>COIN-OP launch reel</title>
+<!--
+  COIN-OP launch reel, 30 s at 1080x1080. Rendered frame by frame by render.mjs (window.render(t)).
+  Gameplay, scores and the die shot come from data.js: real runs on the taped-out netlists (web/scripts/reel-data.ts),
+  played by a look-ahead bot and labelled DEMO RUN on screen. Every number shown is on chain or in this repo.
+-->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+html, body { margin: 0; background: #100e0b; overflow: hidden; }
+canvas { display: block; }
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<canvas id="c" width="1080" height="1080"></canvas>
+<script>
+const W = 1080, H = 1080;
+window.REEL = { FPS: 30, DURATION: 30 };
+const D = window.REEL_DATA;
+const C = {
+  bg: "#100e0b", ink0: "#0b0a08", ink2: "#1a1712", line: "#2e2921", text: "#f3ecdf", text2: "#a89f8f", text3: "#938a7a",
+  soft: "#cfc6b6", amber: "#ffb547", amberDeep: "#b97a1c", cyan: "#73d7f0", ok: "#7ee2a8",
+  die: { bg: "#070605", wireOff: "#1f1a13", wireOn: "#b97a1c", nandOff: "#2a2419", nandOn: "#ffb547", latchOff: "#10282d", latchOn: "#73d7f0", ioOff: "#2e2921", ioOn: "#f3ecdf" },
+};
+const SANS = '"Coinop Sans", "Segoe UI", sans-serif', MONO = '"Coinop Mono", Consolas, monospace', PIX = '"Coinop Pixel", monospace';
+const ZH = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';
+const cv = document.getElementById("c");
+const g = cv.getContext("2d");
+
+// Scene cuts (seconds); also read by audio.mjs through window.CUES.
+const S = { hook: 0, die: 4, play: 9, verify: 14, box: 20, end: 25 };
+window.CUES = S;
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, x) => a + (b - a) * x;
+/** 0→1 over [a, a+fi], hold, 1→0 over [b-fo, b]. */
+const win = (t, a, b, fi = 0.35, fo = 0.35) => clamp((t - a) / fi) * clamp((b - t) / fo);
+
+function decodeSignals(s) {
+  const bin = atob(s); const bits = new Uint8Array(bin.length * 8);
+  for (let i = 0; i < bin.length; i++) { const v = bin.charCodeAt(i); for (let k = 0; k < 8; k++) bits[i * 8 + k] = (v >> k) & 1; }
+  return bits;
+}
+for (const k of ["bitRain", "carry"]) D[k].sig = D[k].signals.map(decodeSignals);
+const tickAt = (cab, t, t0) => clamp(Math.floor((t - t0) * cab.tickHz), 0, cab.frames.length - 1);
+
+function text(s, x, y, { font = SANS, size = 40, weight = 600, color = C.text, align = "center", alpha = 1, glow = 0, spacing = 0 } = {}) {
+  if (alpha <= 0) return;
+  g.save();
+  g.globalAlpha = alpha;
+  g.font = `${weight} ${size}px ${font}`;
+  g.textAlign = align; g.textBaseline = "alphabetic";
+  if ("letterSpacing" in g) g.letterSpacing = `${spacing}px`;
+  if (glow) { g.shadowColor = color; g.shadowBlur = glow; }
+  g.fillStyle = color;
+  g.fillText(s, x, y);
+  g.restore();
+}
+function rrect(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+
+/** The 8x8 display of a cabinet at tick i. */
+function screen(cab, i, x, y, size, { alpha = 1, color = C.amber, label = true } = {}) {
+  if (alpha <= 0) return;
+  g.save(); g.globalAlpha = alpha;
+  const pad = size * 0.06, cell = (size - 2 * pad) / 8, dot = cell * 0.78;
+  rrect(x, y, size, size, size * 0.06); g.fillStyle = "#070605"; g.fill();
+  g.lineWidth = 2; g.strokeStyle = C.line; g.stroke();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) {
+    const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) {
+      const on = ((v >> k) & 1) ^ 1; // both cabinets are reverse video: the app draws a 0 bit lit (palette.invert)
+      const cx = x + pad + k * cell + (cell - dot) / 2, cy = y + pad + r * cell + (cell - dot) / 2;
+      g.shadowBlur = on ? dot * 0.6 : 0; g.shadowColor = color;
+      g.fillStyle = on ? color : "#1c1812";
+      rrect(cx, cy, dot, dot, dot * 0.16); g.fill();
+    }
+  }
+  g.restore();
+  if (label) {
+    text(cab.name.en, x, y - size * 0.045, { font: MONO, size: Math.max(16, size * 0.045), weight: 600, color: C.text2, align: "left", alpha, spacing: 2 });
+    text(`SCORE ${String(cab.score[i]).padStart(4, "0")}`, x + size, y - size * 0.045, { font: MONO, size: Math.max(16, size * 0.045), weight: 600, color, align: "right", alpha });
+  }
+}
+
+/** The die shot (port of web/src/engine/dieshot.ts drawDieShot), with real signals. */
+function die(cab, signals, x, y, w, h, alpha = 1, reveal = 1) {
+  if (alpha <= 0) return;
+  const L = cab.die, th = C.die;
+  g.save(); g.globalAlpha = alpha; g.translate(x, y);
+  const pad = Math.max(6, Math.min(w, h) * 0.03), iw = w - 2 * pad, ih = h - 2 * pad;
+  const X = (v) => pad + v * iw, Y = (v) => pad + v * ih;
+  const cellW = Math.max(1.5, Math.min((iw / Math.max(1, L.cols)) * 0.55, 14));
+  const cellH = Math.max(1.5, Math.min((ih / Math.max(1, L.maxRows)) * 0.7, 10));
+  const lit = (sig) => !!signals[sig];
+  rrect(0, 0, w, h, 18); g.fillStyle = th.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = C.line; g.stroke();
+  g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip();
+  const wires = (on, list, loop) => {
+    g.beginPath();
+    for (const [a, b] of list) {
+      const A = L.cells[a], B = L.cells[b];
+      if (lit(A[3]) !== on) continue;
+      const x0 = X(A[0]), y0 = Y(A[1]), x1 = X(B[0]), y1 = Y(B[1]);
+      g.moveTo(x0, y0);
+      if (loop) g.bezierCurveTo(x0 + iw * 0.12, y0 - ih * 0.1, x1 - iw * 0.12, y1 - ih * 0.1, x1, y1);
+      else g.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1);
+    }
+    g.stroke();
+  };
+  g.lineWidth = Math.max(0.6, Math.min(w, h) / 800);
+  g.globalAlpha = alpha * 0.35; g.strokeStyle = th.wireOff; wires(false, L.wires, false);
+  g.globalAlpha = alpha * 0.65; g.strokeStyle = th.wireOn; g.shadowColor = th.wireOn; g.shadowBlur = 4; wires(true, L.wires, false);
+  g.globalAlpha = alpha * 0.4; g.strokeStyle = th.latchOn; g.shadowColor = th.latchOn; wires(true, L.feedback, true);
+  g.globalAlpha = alpha;
+  for (const k of L.cells) {
+    const on = lit(k[3]), kind = k[2];
+    const fill = kind === "latch" ? (on ? th.latchOn : th.latchOff) : kind === "nand" || kind === "ref" ? (on ? th.nandOn : th.nandOff) : on ? th.ioOn : th.ioOff;
+    g.shadowColor = fill; g.shadowBlur = on ? (kind === "latch" ? 12 : 6) : 0; g.fillStyle = fill;
+    const big = kind === "latch" ? 1.5 : 1, cw = cellW * big, ch = cellH * big;
+    g.fillRect(X(k[0]) - cw / 2, Y(k[1]) - ch / 2, cw, ch);
+  }
+  g.restore();
+}
+
+function backdrop(t) {
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H * 0.42, 40, W / 2, H * 0.42, W * 0.75);
+  rg.addColorStop(0, "rgba(255,181,71,0.07)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+}
+function scanlines() {
+  g.save(); g.globalAlpha = 0.06; g.fillStyle = "#000";
+  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
+  g.restore();
+  const v = g.createRadialGradient(W / 2, H / 2, W * 0.35, W / 2, H / 2, W * 0.78);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.55)");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+function chrome(t) {
+  // Small persistent marks: brand top-left, honest label top-right during gameplay.
+  const a = clamp(t / 0.6) * clamp((S.end + 0.4 - t) / 0.4);
+  text("COIN-OP", 48, 70, { font: PIX, size: 30, weight: 400, color: C.amber, align: "left", alpha: a * 0.9, glow: 10 });
+  text("X LAYER · TAPEOUT", W - 48, 64, { font: MONO, size: 18, weight: 600, color: C.text3, align: "right", alpha: a, spacing: 2 });
+}
+function demoTag(alpha) {
+  text("REAL NETLIST · DEMO RUN", W - 48, 94, { font: MONO, size: 15, weight: 500, color: C.text3, align: "right", alpha: alpha * 0.9, spacing: 1.5 });
+}
+function caption(en, zh, y, alpha, { color = C.text, size = 62, zhSize = 30 } = {}) {
+  text(en, W / 2, y, { size, color, alpha });
+  if (zh) text(zh, W / 2, y + zhSize + 22, { font: ZH, size: zhSize, weight: 500, color: C.text2, alpha });
+}
+
+// ------------------------------------------------------------------ scenes
+const BR = D.bitRain, CA = D.carry;
+
+function sceneHook(t) {
+  const a = win(t, 0, S.die + 0.6, 0.5, 0.6);
+  const i = tickAt(BR, t, 0.3);
+  const grow = out((t - 0) / 1.2);
+  const size = lerp(420, 560, grow);
+  screen(BR, i, (W - size) / 2, 150 + (560 - size) * 0.3, size, { alpha: a });
+  const l1 = win(t, 1.0, S.die, 0.4, 0.4), l2 = win(t, 2.2, S.die, 0.4, 0.4);
+  text("This arcade game", W / 2, 840, { size: 64, alpha: l1 });
+  text("is a chip.", W / 2, 920, { size: 76, color: C.amber, alpha: l2, glow: 18 });
+  text("这款街机游戏，就是一颗芯片。", W / 2, 985, { font: ZH, size: 30, weight: 500, color: C.text2, alpha: l2 });
+  demoTag(a);
+}
+
+function sceneDie(t) {
+  const lt = t - S.die;
+  const a = win(t, S.die, S.play + 0.4, 0.5, 0.5);
+  const i = tickAt(BR, t, 0.3);
+  const rev = ease(lt / 1.4);
+  die(BR, BR.sig[i], 60, 130, W - 120, 560, a, rev);
+  // the display it drives, small, bottom-left
+  screen(BR, i, 60, 730, 190, { alpha: a * clamp((lt - 0.8) / 0.5), label: false });
+  const n = Math.round(BR.nand * ease((lt - 0.6) / 1.6)), l = Math.round(BR.latch * ease((lt - 0.6) / 1.6));
+  const ta = a * clamp((lt - 0.5) / 0.4);
+  text(`${n} NAND`, 290, 790, { font: MONO, size: 46, weight: 600, color: C.amber, align: "left", alpha: ta, glow: 10 });
+  text(`+ ${l} LATCH`, 290, 846, { font: MONO, size: 46, weight: 600, color: C.cyan, align: "left", alpha: ta, glow: 10 });
+  text("every gate of BIT RAIN, switching live", 290, 892, { size: 26, weight: 500, color: C.soft, align: "left", alpha: ta });
+  text("比特雨的每一个逻辑门，实时翻转", 290, 930, { font: ZH, size: 24, weight: 500, color: C.text2, align: "left", alpha: ta });
+  const tb = a * clamp((lt - 2.4) / 0.4);
+  text("Taped out on X Layer", W / 2, 1010, { size: 40, alpha: tb });
+  text(`circuit #${BR.circuitId} · COIN-OP processor 0xf51f…DC2E`, W / 2, 1048, { font: MONO, size: 20, weight: 500, color: C.text3, alpha: tb });
+  demoTag(a);
+}
+
+function scenePlay(t) {
+  const lt = t - S.play;
+  const a = win(t, S.play, S.verify + 0.4, 0.5, 0.5);
+  const i1 = tickAt(BR, t, 0.3), i2 = tickAt(CA, t, S.play);
+  const sz = 420, gap = 60, x0 = (W - 2 * sz - gap) / 2, y = 190 + (1 - out(lt / 0.8)) * 40;
+  screen(BR, i1, x0, y, sz, { alpha: a, color: C.amber });
+  screen(CA, i2, x0 + sz + gap, y, sz, { alpha: a, color: C.cyan });
+  text(`${BR.nand} NAND · ${BR.latch} LATCH · #${BR.circuitId}`, x0 + sz / 2, y + sz + 42, { font: MONO, size: 19, weight: 500, color: C.text3, alpha: a });
+  text(`${CA.nand} NAND · ${CA.latch} LATCH · #${CA.circuitId}`, x0 + sz * 1.5 + gap, y + sz + 42, { font: MONO, size: 19, weight: 500, color: C.text3, alpha: a });
+  const ca = a * clamp((lt - 0.4) / 0.4);
+  caption("Play free in your browser.", "在浏览器中免费游玩。", 800, ca, { size: 58 });
+  text("Bit-exact simulator · no wallet needed to play", W / 2, 930, { font: MONO, size: 22, weight: 500, color: C.soft, alpha: ca });
+  demoTag(a);
+}
+
+function sceneVerify(t) {
+  const lt = t - S.verify;
+  const a = win(t, S.verify, S.box + 0.4, 0.5, 0.5);
+  caption("Win, and the chip re-runs", null, 175, a * clamp(lt / 0.4), { size: 54 });
+  text("your game on-chain.", W / 2, 245, { size: 54, color: C.amber, alpha: a * clamp(lt / 0.4), glow: 14 });
+  text("获胜后，芯片会在链上重新运行你的对局。", W / 2, 300, { font: ZH, size: 28, weight: 500, color: C.text2, alpha: a * clamp(lt / 0.4) });
+  // A ledger of step() rows: each tick's frame from the simulator next to the same frame from step(), ticking in.
+  const rows = 6, rowH = 74, top = 350, left = 90, wRow = W - 180;
+  const shown = clamp((lt - 0.5) / 2.6) * rows;
+  const checks = BR.chainCheck.rows; // step() on mainnet for exactly these ticks (web/scripts/reel-data.ts)
+  for (let r = 0; r < rows; r++) {
+    const ra = a * clamp(shown - r);
+    if (ra <= 0) continue;
+    if (!checks[r] || !checks[r].match) throw new Error("unchecked row");
+    const i = checks[r].tick;
+    const y = top + r * rowH;
+    rrect(left, y, wRow, rowH - 12, 12); g.globalAlpha = ra; g.fillStyle = C.ink2; g.fill(); g.globalAlpha = 1;
+    text(`tick ${String(i).padStart(3, "0")}`, left + 22, y + 40, { font: MONO, size: 22, weight: 600, color: C.text2, align: "left", alpha: ra });
+    text(`step(#${BR.circuitId}, state, inputs)`, left + 170, y + 40, { font: MONO, size: 22, weight: 500, color: C.soft, align: "left", alpha: ra });
+    screen(BR, i, left + 560, y + 7, 48, { alpha: ra, label: false });
+    text("=", left + 632, y + 40, { font: MONO, size: 24, weight: 600, color: C.text3, alpha: ra });
+    screen(BR, i, left + 652, y + 7, 48, { alpha: ra, label: false, color: C.cyan });
+    text("✓ match", left + wRow - 22, y + 40, { font: MONO, size: 22, weight: 600, color: C.ok, align: "right", alpha: ra });
+  }
+  text("sim", left + 584, top - 12, { font: MONO, size: 16, weight: 600, color: C.amber, alpha: a * clamp(shown) });
+  text("chain", left + 676, top - 12, { font: MONO, size: 16, weight: 600, color: C.cyan, alpha: a * clamp(shown) });
+  text(`checked with step() on X Layer · block ${BR.chainCheck.block.toLocaleString("en-US")}`, W / 2, top + rows * rowH + 8, { font: MONO, size: 17, weight: 500, color: C.text3, alpha: a * clamp(shown - rows + 1) });
+  // Timeline: commit → reveal → challenge → pay
+  const steps = ["commit", "reveal", "challenge 30 min", "pay"];
+  const ty = 860, tx0 = 130, tx1 = W - 130;
+  const prog = ease((lt - 2.8) / 2.4);
+  const ta = a * clamp((lt - 2.6) / 0.4);
+  g.save(); g.globalAlpha = ta; g.strokeStyle = C.line; g.lineWidth = 4; g.beginPath(); g.moveTo(tx0, ty); g.lineTo(tx1, ty); g.stroke();
+  g.strokeStyle = C.amber; g.shadowColor = C.amber; g.shadowBlur = 10; g.beginPath(); g.moveTo(tx0, ty); g.lineTo(lerp(tx0, tx1, prog), ty); g.stroke(); g.restore();
+  steps.forEach((s, k) => {
+    const x = lerp(tx0, tx1, k / 3), on = prog >= k / 3 - 0.001;
+    g.save(); g.globalAlpha = ta; g.beginPath(); g.arc(x, ty, 12, 0, Math.PI * 2); g.fillStyle = on ? C.amber : C.ink2; g.fill(); g.lineWidth = 3; g.strokeStyle = on ? C.amber : C.line; g.stroke(); g.restore();
+    text(s, x, ty + 50, { font: MONO, size: 22, weight: 600, color: on ? C.text : C.text3, alpha: ta });
+  });
+  text("Scores stay hidden until the close · anyone can challenge a fake", W / 2, 990, { size: 24, weight: 500, color: C.soft, alpha: ta });
+}
+
+function sceneBox(t) {
+  const lt = t - S.box;
+  const a = win(t, S.box, S.end + 0.4, 0.5, 0.5);
+  caption("Prizes pay straight from", null, 170, a * clamp(lt / 0.4), { size: 54 });
+  text("the cabinet's coin box.", W / 2, 240, { size: 54, color: C.amber, alpha: a * clamp(lt / 0.4), glow: 14 });
+  text("奖金直接从街机的投币箱发放。", W / 2, 295, { font: ZH, size: 28, weight: 500, color: C.text2, alpha: a * clamp(lt / 0.4) });
+  // Coin box
+  const bx = W / 2 - 170, by = 360, bw = 340, bh = 190;
+  const ba = a * clamp((lt - 0.3) / 0.4);
+  g.save(); g.globalAlpha = ba; rrect(bx, by, bw, bh, 22); g.fillStyle = C.ink2; g.fill(); g.lineWidth = 3; g.strokeStyle = C.amberDeep; g.stroke();
+  g.fillStyle = "#070605"; rrect(W / 2 - 60, by + 26, 120, 14, 7); g.fill(); g.restore();
+  text("COIN BOX", W / 2, by + 86, { font: MONO, size: 22, weight: 600, color: C.text2, alpha: ba, spacing: 3 });
+  const prizeAmt = [12.330644, 7.398386, 4.932257]; // the legs TournamentHub schedules for a 24.661289 pool at 50/30/20
+  const landed = (k) => clamp((lt - 1.6 - k * 0.35) / 0.9) >= 1;
+  const pool = 24.661289 - prizeAmt.reduce((s, v, k) => s + (landed(k) ? v : 0), 0);
+  text(`${pool.toFixed(2)} USDT0`, W / 2, by + 136, { font: MONO, size: 40, weight: 600, color: C.amber, alpha: ba, glow: 10 });
+  text("ERC-6551 · only the engine can move it", W / 2, by + 172, { font: MONO, size: 16, weight: 500, color: C.text3, alpha: ba });
+  // Three payouts
+  const prizes = [["1st", "12.33"], ["2nd", "7.40"], ["3rd", "4.93"]];
+  prizes.forEach(([p, v], k) => {
+    const x = lerp(220, W - 220, k / 2), y = 760;
+    const pk = clamp((lt - 1.6 - k * 0.35) / 0.9);
+    const pa = a * clamp((lt - 1.4) / 0.4);
+    g.save(); g.globalAlpha = pa * 0.8; g.strokeStyle = C.line; g.lineWidth = 3; g.setLineDash([8, 10]);
+    g.beginPath(); g.moveTo(W / 2, by + bh); g.bezierCurveTo(W / 2, 650, x, 600, x, y - 70); g.stroke(); g.restore();
+    // a coin travelling down the path
+    if (pk > 0 && pk < 1) {
+      const u = ease(pk), ux = (1 - u) ** 3 * (W / 2) + 3 * (1 - u) ** 2 * u * (W / 2) + 3 * (1 - u) * u * u * x + u ** 3 * x;
+      const uy = (1 - u) ** 3 * (by + bh) + 3 * (1 - u) ** 2 * u * 650 + 3 * (1 - u) * u * u * 600 + u ** 3 * (y - 70);
+      g.save(); g.globalAlpha = a; g.fillStyle = C.amber; g.shadowColor = C.amber; g.shadowBlur = 16; g.beginPath(); g.arc(ux, uy, 13, 0, Math.PI * 2); g.fill(); g.restore();
+    }
+    const done = a * clamp((pk - 0.85) / 0.15 + (pk >= 1 ? 1 : 0));
+    rrect(x - 130, y - 60, 260, 130, 18); g.save(); g.globalAlpha = pa; g.fillStyle = C.ink2; g.fill(); g.lineWidth = 2; g.strokeStyle = done > 0.5 ? C.ok : C.line; g.stroke(); g.restore();
+    text(p, x, y - 16, { font: MONO, size: 22, weight: 600, color: C.text2, alpha: pa });
+    text(`${v} USDT0`, x, y + 32, { font: MONO, size: 30, weight: 600, color: done > 0.5 ? C.ok : C.soft, alpha: pa });
+  });
+  const na = a * clamp((lt - 3.2) / 0.5);
+  text("Season 0 · two sponsored tournaments · 24.66 USDT0 each", W / 2, 935, { size: 26, weight: 500, color: C.soft, alpha: na });
+  text("Top 3 split 50 / 30 / 20 · free entry", W / 2, 978, { font: MONO, size: 20, weight: 500, color: C.text3, alpha: na });
+}
+
+function sceneEnd(t) {
+  const lt = t - S.end;
+  const a = clamp(lt / 0.6);
+  // Logo with a small running BIT RAIN screen behind it.
+  const i = tickAt(BR, t, 0.3);
+  screen(BR, i, W / 2 - 150, 150, 300, { alpha: a * 0.9, label: false });
+  text("COIN-OP", W / 2, 600, { font: PIX, size: 150, weight: 400, color: C.amber, alpha: a, glow: 30 });
+  text("Every machine is a chip.", W / 2, 690, { size: 56, alpha: clamp((lt - 0.5) / 0.5) });
+  text("每台机器都是一颗芯片。", W / 2, 745, { font: ZH, size: 30, weight: 500, color: C.text2, alpha: clamp((lt - 0.5) / 0.5) });
+  const la = clamp((lt - 1.2) / 0.5);
+  rrect(W / 2 - 300, 800, 600, 84, 42); g.save(); g.globalAlpha = la; g.fillStyle = C.amber; g.shadowColor = C.amber; g.shadowBlur = 24; g.fill(); g.restore();
+  text("Play: 1-2-441.tapekit.org", W / 2, 854, { font: MONO, size: 30, weight: 600, color: "#1d1408", alpha: la });
+  text("Built on X Layer with TapeOut · EN / 中文", W / 2, 950, { font: MONO, size: 20, weight: 500, color: C.text3, alpha: clamp((lt - 1.6) / 0.5), spacing: 1 });
+}
+
+window.render = (t) => {
+  backdrop(t);
+  if (t < S.die + 0.7) sceneHook(t);
+  if (t >= S.die && t < S.play + 0.5) sceneDie(t);
+  if (t >= S.play && t < S.verify + 0.5) scenePlay(t);
+  if (t >= S.verify && t < S.box + 0.5) sceneVerify(t);
+  if (t >= S.box && t < S.end + 0.5) sceneBox(t);
+  if (t >= S.end) sceneEnd(t);
+  chrome(t);
+  scanlines();
+  // fade from / to black
+  const f = Math.max(1 - clamp(t / 0.4), clamp((t - (window.REEL.DURATION - 0.5)) / 0.5));
+  if (f > 0) { g.fillStyle = `rgba(0,0,0,${f})`; g.fillRect(0, 0, W, H); }
+};
+window.render(0);
+</script>
+</body>
+</html>

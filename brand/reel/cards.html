@@ -1,0 +1,191 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>COIN-OP thread cards</title>
+<!-- Thread images, 1600x900 each, ?lang=en|zh. Rendered by `node render.mjs cards <lang>`. Numbers: docs/CABINETS.md,
+     docs/STATUS.md and data.js (real netlists). Nothing here is mocked. -->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+:root { --bg:#100e0b; --ink2:#1a1712; --ink3:#221d16; --line:#2e2921; --text:#f3ecdf; --text2:#a89f8f; --text3:#938a7a; --soft:#cfc6b6; --amber:#ffb547; --amberDeep:#b97a1c; --cyan:#73d7f0; --ok:#7ee2a8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; display: flex; flex-direction: column; gap: 20px; }
+.card { width: 1600px; height: 900px; position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 50% 30%, rgba(255,181,71,.08), transparent 60%), var(--bg);
+  font-family: "Coinop Sans", "Microsoft YaHei", sans-serif; padding: 64px 80px; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px); }
+:lang(zh) .card, .zh { font-family: "Coinop Sans", "Microsoft YaHei", "PingFang SC", sans-serif; }
+.top { display: flex; justify-content: space-between; align-items: baseline; }
+.logo { font-family: "Coinop Pixel"; color: var(--amber); font-size: 30px; text-shadow: 0 0 12px rgba(255,181,71,.6); }
+.tag { font: 600 17px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.kick { font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 3px; margin-top: 34px; }
+h1 { margin: 10px 0 0; font-size: 58px; font-weight: 600; line-height: 1.1; letter-spacing: -.5px; }
+h1 em { font-style: normal; color: var(--amber); text-shadow: 0 0 18px rgba(255,181,71,.35); }
+.sub { margin-top: 14px; font-size: 24px; color: var(--soft); line-height: 1.45; max-width: 1200px; }
+.mono { font-family: "Coinop Mono"; }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 44px; display: flex; justify-content: space-between; font: 500 17px "Coinop Mono"; color: var(--text3); }
+.foot b { color: var(--amber); font-weight: 600; }
+.box { background: var(--ink2); border: 1.5px solid var(--line); border-radius: 18px; }
+.flow { display: flex; align-items: stretch; gap: 0; margin-top: 44px; }
+.step { flex: 1; padding: 22px 22px 24px; position: relative; }
+.step .n { font: 600 16px "Coinop Mono"; color: var(--amber); letter-spacing: 2px; }
+.step .t { font-size: 27px; font-weight: 600; margin-top: 8px; line-height: 1.2; }
+.step .d { font-size: 18px; color: var(--soft); margin-top: 10px; line-height: 1.45; }
+.step .c { font: 500 15px "Coinop Mono"; color: var(--text3); margin-top: 12px; line-height: 1.5; }
+.arrow { width: 44px; display: flex; align-items: center; justify-content: center; color: var(--amberDeep); font: 600 30px "Coinop Mono"; }
+.grid { display: grid; gap: 18px; }
+.k { font: 600 15px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.v { font: 600 34px "Coinop Mono"; color: var(--amber); }
+canvas { display: block; }
+.pill { display: inline-block; padding: 10px 22px; border-radius: 999px; background: var(--amber); color: #1d1408; font: 600 22px "Coinop Mono"; box-shadow: 0 0 24px rgba(255,181,71,.4); }
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+document.documentElement.lang = lang;
+const D = window.REEL_DATA, BR = D.bitRain, CA = D.carry;
+const T = (en, zh) => (lang === "zh" ? zh : en);
+const foot = (n) => `<div class="foot"><span>${T("Play", "游玩")}: <b>1-2-441.tapekit.org</b> · ${T("on-chain name", "链上名称")} 1.2.441.tape</span><span>${n} / 4</span></div>`;
+const topBar = `<div class="top"><span class="logo">COIN-OP</span><span class="tag">X LAYER · TAPEOUT</span></div>`;
+
+const cards = [
+// 1. How a game becomes a chip
+`${topBar}
+<div class="kick">${T("01 · THE GAME IS THE CHIP", "01 · 游戏就是芯片")}</div>
+<h1>${T("Every rule of the game is <em>NAND gates and latches.</em>", "游戏的每条规则，<em>都是与非门和锁存器。</em>")}</h1>
+<div class="sub">${T("No game server and no game code to trust: the whole game is a TapeOut circuit on X Layer, and the browser runs a bit-exact copy.", "没有需要信任的游戏服务器或游戏代码：整个游戏就是 X Layer 上的 TapeOut 电路，浏览器运行的是逐位一致的副本。")}</div>
+<div style="display:flex;gap:28px;margin-top:38px;align-items:stretch">
+  <div class="box" style="flex:1.35;padding:18px;display:flex;flex-direction:column;gap:10px">
+    <canvas id="die1" width="820" height="360"></canvas>
+    <div class="mono" style="font-size:16px;color:var(--text3)">${T("BIT RAIN's real netlist, every gate drawn: amber = NAND, cyan = LATCH (memory)", "比特雨的真实网表，每个门都画出来了：琥珀色 = 与非门，青色 = 锁存器（存储）")}</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:14px">
+    <div class="box" style="padding:18px 22px"><div class="k">${T("PIPELINE", "流程")}</div>
+      <div class="mono" style="font-size:20px;line-height:1.7;margin-top:6px;color:var(--soft)">Verilog → Yosys + ABC<br>→ NAND + LATCH netlist<br>→ <span style="color:var(--amber)">tapeout()</span> on X Layer<br>→ ${T("a circuit NFT", "电路 NFT")}</div></div>
+    <div class="grid" style="grid-template-columns:1fr 1fr">
+      <div class="box" style="padding:16px 20px"><div class="k">BIT RAIN · #4</div><div class="v">${BR.nand}<span style="font-size:20px;color:var(--text2)"> NAND</span></div><div class="v" style="color:var(--cyan)">${BR.latch}<span style="font-size:20px;color:var(--text2)"> LATCH</span></div></div>
+      <div class="box" style="padding:16px 20px"><div class="k">CARRY · #3</div><div class="v">${CA.nand}<span style="font-size:20px;color:var(--text2)"> NAND</span></div><div class="v" style="color:var(--cyan)">${CA.latch}<span style="font-size:20px;color:var(--text2)"> LATCH</span></div></div>
+    </div>
+    <div class="mono" style="font-size:16px;color:var(--text3)">${T("Our own TapeOut processor", "我们自己的 TapeOut 处理器")}: 0xf51f…DC2E (CPU #441)</div>
+  </div>
+</div>
+${foot(1)}`,
+
+// 2. How to play
+`${topBar}
+<div class="kick">${T("02 · HOW TO PLAY", "02 · 怎么玩")}</div>
+<h1>${T("Play free. Enter a tournament. <em>Get paid on-chain.</em>", "免费游玩，参加锦标赛，<em>在链上领奖。</em>")}</h1>
+<div class="flow">
+  <div class="step box"><div class="n">1 · ${T("PLAY", "游玩")}</div><div class="t">${T("Open the arcade", "打开街机厅")}</div>
+    <div class="d">${T("Free play needs no wallet. Works in the OKX Wallet in-app browser.", "免费试玩无需钱包。支持 OKX 钱包 App 内置浏览器。")}</div>
+    <canvas id="scr2" width="120" height="120" style="margin-top:14px"></canvas></div>
+  <div class="arrow">›</div>
+  <div class="step box"><div class="n">2 · ${T("ENTER", "参赛")}</div><div class="t">${T("Commit your best run", "提交你的最佳成绩")}</div>
+    <div class="d">${T("Your run is sealed as a hash, so nobody can see or copy your score before the close.", "成绩以哈希形式封存，截止前没人能看到或抄袭。")}</div>
+    <div class="c">${T("free entry · 0.001 OKB bond, refunded on reveal", "免费参赛 · 0.001 OKB 保证金，揭示后退回")}</div></div>
+  <div class="arrow">›</div>
+  <div class="step box"><div class="n">3 · ${T("REVEAL", "揭示")}</div><div class="t">${T("Reveal after the close", "截止后揭示")}</div>
+    <div class="d">${T("Come back in the reveal window and tap Reveal, in the same browser or from your backup file.", "在揭示窗口内回来点击“揭示”，使用同一浏览器或导入备份文件。")}</div></div>
+  <div class="arrow">›</div>
+  <div class="step box"><div class="n">4 · ${T("GET PAID", "领奖")}</div><div class="t">${T("Paid from the coin box", "奖金来自投币箱")}</div>
+    <div class="d">${T("After a 30-minute challenge window, the top scores are paid straight to their wallets.", "30 分钟挑战期过后，前几名的奖金直接发到他们的钱包。")}</div>
+    <div class="c">USDT0 · ${T("top 3 split 50 / 30 / 20", "前 3 名按 50 / 30 / 20 分配")}</div></div>
+</div>
+<div style="display:flex;gap:18px;margin-top:26px">
+  <div class="box" style="flex:1;padding:16px 22px;display:flex;gap:18px;align-items:center"><canvas id="scrBR" width="84" height="84"></canvas>
+    <div><div class="k">BIT RAIN</div><div style="font-size:19px;color:var(--soft);margin-top:4px">${T("← → to catch data bits; dodge the glitch pairs. 3 lives.", "← → 接住数据位，躲开成对的故障块。3 条命。")}</div></div></div>
+  <div class="box" style="flex:1;padding:16px 22px;display:flex;gap:18px;align-items:center"><canvas id="scrCA" width="84" height="84"></canvas>
+    <div><div class="k">CARRY</div><div style="font-size:19px;color:var(--soft);margin-top:4px">${T("Press A exactly when the pulse reaches the gate. 3 lives.", "在脉冲到达闸门的那一刻按 A。3 条命。")}</div></div></div>
+</div>
+${foot(2)}`,
+
+// 3. How a win is verified
+`${topBar}
+<div class="kick">${T("03 · HOW A WIN IS VERIFIED", "03 · 胜利如何被验证")}</div>
+<h1>${T("The chip checks every win <em>before it pays.</em>", "每个获胜成绩都由芯片核验，<em>然后才发奖。</em>")}</h1>
+<div class="sub">${T("A score is only a seed plus the buttons pressed each tick, so anyone can re-run it: on the simulator, or on the chip with step().", "成绩只是一个种子加上每一拍按下的按键，所以任何人都能重跑：在模拟器上，或用 step() 在芯片上。")}</div>
+<div class="flow" style="margin-top:36px">
+  <div class="step box"><div class="n">${T("BROWSER", "浏览器")}</div><div class="t">${T("Bit-exact simulator", "逐位一致的模拟器")}</div>
+    <div class="d">${T("Plays at 6 ticks/s and records seed + inputs. Same netlist as the chip.", "以每秒 6 拍运行，记录种子和输入。与芯片同一网表。")}</div></div>
+  <div class="arrow">›</div>
+  <div class="step box"><div class="n">TOURNAMENTHUB</div><div class="t">${T("Commit, then reveal", "先提交，后揭示")}</div>
+    <div class="d">${T("Hidden commits, then revealed replays and a 30-minute challenge window.", "隐藏提交，然后公开回放，并有 30 分钟挑战期。")}</div></div>
+  <div class="arrow">›</div>
+  <div class="step box"><div class="n">${T("WATCHTOWER", "守望者")}</div><div class="t">${T("Re-runs every claim", "重跑每个成绩")}</div>
+    <div class="d">${T("Runs 24/7 and challenges any fake automatically. Anyone else can challenge too.", "全天候运行，自动挑战任何伪造成绩。任何人也都可以挑战。")}</div></div>
+  <div class="arrow">›</div>
+  <div class="step box" style="border-color:var(--amberDeep)"><div class="n">${T("ON-CHAIN DISPUTE", "链上仲裁")}</div><div class="t">processor.step()</div>
+    <div class="d">${T("ReplayVerifier re-executes a 30-tick chunk gate by gate and strikes the fake.", "ReplayVerifier 逐门重新执行一段 30 拍，并剔除伪造成绩。")}</div>
+    <div class="c">${T("BIT RAIN chunk ≈ 37M gas (estimate), under the 100M listing limit", "比特雨每段约 3700 万 Gas（估算），低于 1 亿上架上限")}</div></div>
+</div>
+<div class="box" style="margin-top:22px;padding:18px 24px;display:flex;align-items:center;gap:22px">
+  <div class="k" style="color:var(--ok)">✓ ${T("CHECKED ON MAINNET", "主网已核验")}</div>
+  <div class="mono" style="font-size:18px;color:var(--soft)">${T(`6 ticks of a BIT RAIN demo run: simulator = step(#4) on X Layer, block ${BR.chainCheck.block.toLocaleString("en-US")}`, `比特雨演示对局的 6 拍：模拟器 = X Layer 上的 step(#4)，区块 ${BR.chainCheck.block.toLocaleString("en-US")}`)}</div>
+</div>
+${foot(3)}`,
+
+// 4. Built on TapeOut end to end
+`${topBar}
+<div class="kick">${T("04 · BUILT ON TAPEOUT, END TO END", "04 · 全栈构建于 TAPEOUT")}</div>
+<h1>${T("Chips, coin boxes, hosting and messages: <em>all on X Layer.</em>", "芯片、投币箱、托管和消息：<em>全部在 X Layer 上。</em>")}</h1>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:40px">
+  ${[
+    [T("PROCESSOR", "处理器"), T("Our own TapeOut CPU", "我们自己的 TapeOut CPU"), T("Each game is a circuit NFT on it: CARRY #3, BIT RAIN #4.", "每款游戏都是其上的电路 NFT：进位 #3、比特雨 #4。")],
+    ["step() / eval()", T("Verification by the chip", "由芯片验证"), T("Disputes re-run the game on the processor itself.", "仲裁时在处理器本身上重跑游戏。")],
+    [T("CONTAINERS · ERC-6551", "容器 · ERC-6551"), T("A coin box per cabinet", "每台街机一个投币箱"), T("Prize pools sit in the cabinet's container. Only the engine can pay out.", "奖池存放在街机的容器中，只有引擎能发放。")],
+    ["DeWEB", T("The arcade is hosted on-chain", "街机厅托管在链上"), T("The whole site is stored on X Layer: 1.2.441.tape.", "整个网站都存储在 X Layer 上：1.2.441.tape。")],
+    ["TapeSend", T("Ghost challenges", "幽灵挑战"), T("Send a friend your run; they race your ghost.", "把你的对局发给好友，让他们与你的幽灵赛跑。")],
+    [T("OPEN TO ALL", "向所有人开放"), T("Sponsors and creators", "赞助者与创作者"), T("Fund a tournament, or tape out and list your own cabinet, from your wallet.", "从你的钱包赞助锦标赛，或流片并上架你自己的街机。")],
+  ].map(([k, t, d]) => `<div class="box" style="padding:22px 24px"><div class="k">${k}</div><div style="font-size:27px;font-weight:600;margin-top:8px">${t}</div><div style="font-size:18px;color:var(--soft);margin-top:8px;line-height:1.45">${d}</div></div>`).join("")}
+</div>
+<div style="margin-top:30px;display:flex;align-items:center;gap:22px">
+  <span class="pill">1-2-441.tapekit.org</span>
+  <span style="font-size:20px;color:var(--text2)">${T("Unaudited contracts, small prize pools. Every result is checkable on-chain.", "合约未经审计，奖池较小。每个结果都可在链上核查。")}</span>
+</div>
+${foot(4)}`,
+];
+document.body.innerHTML = cards.map((c) => `<div class="card">${c}</div>`).join("");
+
+// ---- drawing: the 8x8 screens (reverse video, as the app draws them) and the die shot
+function screen(cv, cab, i, color) {
+  const g = cv.getContext("2d"), s = cv.width, pad = s * 0.06, cell = (s - 2 * pad) / 8, dot = cell * 0.78;
+  g.fillStyle = "#070605"; g.beginPath(); g.roundRect(0, 0, s, s, s * 0.08); g.fill();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) { const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) { const on = ((v >> k) & 1) ^ 1;
+      g.shadowBlur = on ? dot * 0.6 : 0; g.shadowColor = color; g.fillStyle = on ? color : "#1c1812";
+      g.beginPath(); g.roundRect(pad + k * cell + (cell - dot) / 2, pad + r * cell + (cell - dot) / 2, dot, dot, dot * 0.16); g.fill(); } }
+}
+function decode(s) { const b = atob(s), o = new Uint8Array(b.length * 8); for (let i = 0; i < b.length; i++) for (let k = 0; k < 8; k++) o[i * 8 + k] = (b.charCodeAt(i) >> k) & 1; return o; }
+function die(cv, cab, i) {
+  const g = cv.getContext("2d"), w = cv.width, h = cv.height, L = cab.die, sig = decode(cab.signals[i]);
+  const th = { bg: "#070605", wireOff: "#1f1a13", wireOn: "#b97a1c", nandOff: "#2a2419", nandOn: "#ffb547", latchOff: "#10282d", latchOn: "#73d7f0", ioOff: "#2e2921", ioOn: "#f3ecdf" };
+  const pad = 10, iw = w - 2 * pad, ih = h - 2 * pad, X = (v) => pad + v * iw, Y = (v) => pad + v * ih;
+  const cw0 = Math.max(1.5, Math.min((iw / L.cols) * 0.55, 14)), ch0 = Math.max(1.5, Math.min((ih / L.maxRows) * 0.7, 10));
+  g.fillStyle = th.bg; g.fillRect(0, 0, w, h);
+  const wires = (on, list, loop) => { g.beginPath(); for (const [a, b] of list) { const A = L.cells[a], B = L.cells[b]; if (!!sig[A[3]] !== on) continue;
+    const x0 = X(A[0]), y0 = Y(A[1]), x1 = X(B[0]), y1 = Y(B[1]); g.moveTo(x0, y0);
+    if (loop) g.bezierCurveTo(x0 + iw * .12, y0 - ih * .1, x1 - iw * .12, y1 - ih * .1, x1, y1); else g.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1); } g.stroke(); };
+  g.lineWidth = 0.8; g.globalAlpha = .35; g.strokeStyle = th.wireOff; wires(false, L.wires, false);
+  g.globalAlpha = .65; g.strokeStyle = th.wireOn; g.shadowColor = th.wireOn; g.shadowBlur = 4; wires(true, L.wires, false);
+  g.globalAlpha = .4; g.strokeStyle = th.latchOn; g.shadowColor = th.latchOn; wires(true, L.feedback, true); g.globalAlpha = 1;
+  for (const k of L.cells) { const on = !!sig[k[3]], kind = k[2];
+    const fill = kind === "latch" ? (on ? th.latchOn : th.latchOff) : kind === "nand" ? (on ? th.nandOn : th.nandOff) : on ? th.ioOn : th.ioOff;
+    g.shadowColor = fill; g.shadowBlur = on ? (kind === "latch" ? 12 : 6) : 0; g.fillStyle = fill;
+    const big = kind === "latch" ? 1.5 : 1; g.fillRect(X(k[0]) - cw0 * big / 2, Y(k[1]) - ch0 * big / 2, cw0 * big, ch0 * big); }
+}
+die(document.getElementById("die1"), BR, 60);
+screen(document.getElementById("scr2"), BR, 48, "#ffb547");
+screen(document.getElementById("scrBR"), BR, 30, "#ffb547");
+screen(document.getElementById("scrCA"), CA, 30, "#73d7f0");
+</script>
+</body>
+</html>
