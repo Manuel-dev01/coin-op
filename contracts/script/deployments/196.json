@@ -1,6 +1,6 @@
 {
   "chainId": 196,
-  "block": 77714765,
+  "block": 77758208,
   "processor": "0xf51fb89babe6280b6a6Dc698e38B34909076DC2E",
   "processorNumber": 441,
   "verifier": "0x769ce8134685757d59621Cd5a9c52163aBE8bB12",
@@ -12,7 +12,7 @@
   "platform": "0xc3fa98E6e276f840B636fB2D979d2a3F37585938",
   "okbPoolsAllowed": false,
   "engineFloatWei": "20000000000000000",
-  "tournamentCount": 0,
+  "tournamentCount": 2,
   "cabinets": [
     {"cabinetId": 1, "circuitId": 4, "container": "0x2f9378D82Ac8f92cf53fcDd2D191B667fE240F1f", "creator": "0xc3fa98E6e276f840B636fB2D979d2a3F37585938", "maxTicks": 270, "tickHz": 6, "stepGas": 1265406, "siteName": "4.2.441.tape"},
     {"cabinetId": 2, "circuitId": 3, "container": "0xD3e0ff8C59C13Bc9dEe7192eDD499e064D6134BD", "creator": "0xc3fa98E6e276f840B636fB2D979d2a3F37585938", "maxTicks": 270, "tickHz": 6, "stepGas": 695422, "siteName": "3.2.441.tape"}
