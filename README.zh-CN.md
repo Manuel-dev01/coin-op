@@ -62,7 +62,7 @@ COIN-OP 去掉了游戏服务器。游戏本身就是 X Layer 上的一颗芯片
 
 ## 系统架构
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph BUILD["构建阶段"]
     V["Verilog 街机<br/>circuits/*.v"] --> C["编译器<br/>Yosys/ABC（WebAssembly）<br/>+ TapeOut 单元映射"]
     C --> N["网表字节<br/>NAND + LATCH 单元"]

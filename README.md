@@ -67,7 +67,7 @@ in the cabinet's own container, and only the engine contract can move it, to ver
 
 ## Architecture
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph BUILD["Build time"]
     V["Verilog cabinet<br/>circuits/*.v"] --> C["Compiler<br/>Yosys/ABC as WebAssembly<br/>+ TapeOut cell mapper"]
     C --> N["Netlist bytes<br/>NAND + LATCH cells"]
