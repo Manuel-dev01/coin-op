@@ -12,7 +12,7 @@ import {TournamentHub} from "../src/TournamentHub.sol";
 /// Mainnet stages, one per kind of transaction (docs/DEPLOY.md has the runbook). Run from contracts/:
 ///
 ///   forge script script/CoinOp.s.sol --sig "deploy()" --rpc-url $XLAYER_RPC --sender $DEPLOYER        # simulate
-///   ... plus --broadcast and APPROVED=deploy: ONLY after the user approved that stage (CLAUDE.md rule 4)
+///   ... plus --broadcast and APPROVED=deploy: ONLY after the user approved that stage (project rule: approve each first-of-kind mainnet tx)
 ///
 /// Every stage checks the chain, the TapeOut addresses, our own wiring and the balances, prints each transaction and the
 /// total, skips what is already done, and records script/deployments/196.json. `check()` is read-only.

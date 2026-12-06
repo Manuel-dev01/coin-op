@@ -118,4 +118,4 @@ python -m slither . --filter-paths "lib/|test/|script/" --exclude-dependencies
 3. Fund the engine float with 0.01–0.05 OKB.
 4. Cap Season 0 pools (e.g. ≤ 100 USDT0 per tournament).
 5. Run the watchtower before the first claim is possible.
-6. Get user approval for each first-of-kind mainnet transaction (CLAUDE.md rule 4).
+6. Get user approval for each first-of-kind mainnet transaction.

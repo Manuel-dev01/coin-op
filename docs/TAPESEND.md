@@ -140,7 +140,7 @@ Gas figures:
 - Fork measurements at block 77,248,226. Full transaction gas comes from `watchtower/.cache/relay-e2e-report.json`.
 - Execution-only figures come from `forge test` logs.
 
-OKB figures assume a 0.02 gwei base fee (CLAUDE.md). forge's estimate used 0.04 gwei, which doubles them.
+OKB figures assume a 0.02 gwei base fee (docs/RESEARCH.md). forge's estimate used 0.04 gwei, which doubles them.
 
 | Action | Who pays | Gas | OKB at 0.02 gwei |
 |---|---|---|---|

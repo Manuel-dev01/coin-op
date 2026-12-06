@@ -8,7 +8,7 @@ import { useWallet } from "../../lib/wallet";
 /** The cabinet's phosphor colour, as the --phos token. */
 export const phosphor = (def: CabinetDef | undefined): CSSProperties => (def ? ({ "--phos": def.palette.glow } as CSSProperties) : {});
 
-/** DEMO/MOCK label. Rendered for every cabinet with demo: true (CLAUDE.md hard rule 1). */
+/** DEMO/MOCK label. Rendered for every cabinet with demo: true (no unlabeled mock data). */
 export function DemoBadge({ def }: { def: CabinetDef }) {
   const { t } = useI18n();
   if (!def.demo) return null;

@@ -141,5 +141,3 @@ review (2026-12-05) are not a security audit. Prize pools are kept small.
 
 Details: [docs/SECURITY.md](docs/SECURITY.md) · verified chain facts: [docs/RESEARCH.md](docs/RESEARCH.md).
 
----
-*Working on this repo with a coding agent? Start from [CLAUDE.md](CLAUDE.md) and [MASTER_PROMPT.md](MASTER_PROMPT.md).*

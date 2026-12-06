@@ -30,3 +30,12 @@ sim/vectors/*.local.json
 .DS_Store
 Thumbs.db
 .idea/
+
+# internal working notes for coding sessions (kept local, not published)
+CLAUDE.md
+AGENTS.md
+MASTER_PROMPT.md
+docs/HANDOFF.md
+docs/CODEX_HANDOFF.md
+docs/TEST_REPORT_CODEX.md
+.claude/

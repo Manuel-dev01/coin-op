@@ -79,7 +79,7 @@ pnpm coinop challenge <claimId> [--send] [--from-chain]
 | `pnpm test:mutants` | 45 deliberate one-line breaks of the watchtower; the unit tests must catch each | see §3.2 |
 
 ### 3.1 E2E
-**27/27 pass** (testing pass of 2026-11-28, `docs/TEST_REPORT_CODEX.md`, run with `--bail=0`, exit 0).
+**27/27 pass** (testing pass of 2026-11-28, run with `--bail=0`, exit 0).
 - **Covered:** dry run (honest verified, every fake proven, nonce unchanged); `coinop verify` exit codes;
   every eth_call ≤ 50M gas; and one bad endpoint (500, 429, empty logs, corrupted logs) with failover.
 - **All endpoints bad:** for 500/429, loud, then it recovers without a restart; empty or corrupted logs leave the
@@ -161,7 +161,7 @@ supplied as an `eth_call` state override, because ours is not deployed. Rounds a
   ours, so `--cabinets` filters nothing useful. Send mode without `--tids` logs a warning. Also pause
   `createTournament` on the hub once our tournaments exist (it does not affect running tournaments).
 - **First mainnet transaction of each kind** (first challenge, first finalize, first settle) needs the user's
-  approval (CLAUDE.md rule 4). Run in dry-run mode first, and check that `coinop verify` agrees on real claims.
+  approval. Run in dry-run mode first, and check that `coinop verify` agrees on real claims.
 - **Monitoring:** `ALERT_WEBHOOK` (e.g. a Telegram or Slack relay), `/status.json`, and `alerts.jsonl`.
 
 ## 6. Failure modes and what it does

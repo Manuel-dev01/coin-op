@@ -2,7 +2,7 @@
 
 Status (2026-11-22): written and tested on mocks and on an X Layer mainnet fork. **Not deployed. Nothing has been
 broadcast.** Slither has been run and triaged in [SECURITY.md](SECURITY.md). TapeOut is unaudited and its container
-logic can be upgraded by its owner, so keep pools small (CLAUDE.md rule 6).
+logic can be upgraded by its owner, so keep pools small (project rule).
 
 Source: `contracts/src/`. Tests: `contracts/test/`. Commands are in §8.
 
@@ -252,7 +252,7 @@ scripts/mock-cab1-tap.ts`). It is labelled MOCK/TEST and is not a launch cabinet
 Parity is checked two ways on the fixture scenarios: TS sim == MockProcessor (`VerifierTest.test_parity_*`), and
 TS sim == the real processor (`CoinOpFlowTest.test_fork_simParity`).
 
-## 9. Mainnet deployment (needs user approval for every first-of-kind tx; CLAUDE.md rule 4)
+## 9. Mainnet deployment (needs user approval for every first-of-kind tx)
 Script: `script/DeployCoinOp.s.sol`. It never reads a key; the signer comes from the CLI. Dry run:
 `ADMIN=… PLATFORM=… forge script script/DeployCoinOp.s.sol --fork-url https://rpc.xlayer.tech --sender <deployer>`.
 
