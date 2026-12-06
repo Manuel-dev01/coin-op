@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>COIN-OP demo</title>
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+html, body { margin: 0; background: #000; }
+canvas { display: block; }
+</style>
+<script src="../reel/data.js"></script>
+<script src="data.js"></script>
+<script src="script.js"></script>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+// COIN-OP demo video (<= 3:00). Every screen shot is a recording of the live mainnet site (capture.mjs); every number
+// comes from data.js (build-data.mjs: fork test log, metrics snapshot, rebuild check) or the reel's real netlist runs.
+const W = 1920, H = 1080, FPS = 30;
+const { SCENES, DURATION, VO } = window.SCRIPT;
+window.DEMO_META = { FPS, DURATION, CUES: Object.fromEntries(SCENES.map((s) => [s.id, s.t])) };
+const D = window.DEMO, R = window.REEL_DATA;
+const SUBS = new URLSearchParams(location.search).get("subs"); // "zh" | "en" | null
+const C = {
+  bg: "#100e0b", ink0: "#0b0a08", ink1: "#15120e", ink2: "#1a1712", line: "#2e2921", text: "#f3ecdf", text2: "#a89f8f", text3: "#938a7a",
+  soft: "#cfc6b6", amber: "#ffb547", amberDeep: "#b97a1c", cyan: "#73d7f0", ok: "#7ee2a8", bad: "#ff6b5e",
+  die: { bg: "#070605", wireOff: "#1f1a13", wireOn: "#b97a1c", nandOff: "#2a2419", nandOn: "#ffb547", latchOff: "#10282d", latchOn: "#73d7f0", ioOff: "#2e2921", ioOn: "#f3ecdf" },
+};
+const SANS = '"Coinop Sans", "Segoe UI", sans-serif', MONO = '"Coinop Mono", Consolas, monospace', PIX = '"Coinop Pixel", monospace';
+const ZH = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const S = Object.fromEntries(SCENES.map((s) => [s.id, s.t]));
+const NEXT = Object.fromEntries(SCENES.map((s, k) => [s.id, k + 1 < SCENES.length ? SCENES[k + 1].t : DURATION]));
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ease = (x) => { x = clamp(x); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = (x) => 1 - Math.pow(1 - clamp(x), 3);
+const lerp = (a, b, x) => a + (b - a) * x;
+const win = (t, a, b, fi = 0.45, fo = 0.45) => clamp((t - a) / fi) * clamp((b - t) / fo);
+const sceneA = (t, id) => win(t, S[id], NEXT[id] + 0.5, 0.5, 0.5);
+const fmt = (n) => Number(n).toLocaleString("en-US");
+
+// ------------------------------------------------------------------ drawing helpers
+function text(s, x, y, { font = SANS, size = 40, weight = 600, color = C.text, align = "center", alpha = 1, glow = 0, spacing = 0, base = "alphabetic" } = {}) {
+  if (alpha <= 0.002) return 0;
+  g.save(); g.globalAlpha *= alpha;
+  g.font = `${weight} ${size}px ${font}`; g.textAlign = align; g.textBaseline = base;
+  g.letterSpacing = `${spacing}px`;
+  if (glow) { g.shadowColor = color; g.shadowBlur = glow; }
+  g.fillStyle = color; g.fillText(s, x, y);
+  const w = g.measureText(s).width; g.restore(); return w;
+}
+function measure(s, size, { font = SANS, weight = 600, spacing = 0 } = {}) { g.save(); g.font = `${weight} ${size}px ${font}`; g.letterSpacing = `${spacing}px`; const w = g.measureText(s).width; g.restore(); return w; }
+/** Several colored runs on one line, centered on x (or left-aligned). */
+function rich(runs, x, y, size, { alpha = 1, align = "center", font = SANS, weight = 600, glowLast = 0 } = {}) {
+  const ws = runs.map(([s]) => measure(s, size, { font, weight }));
+  let cx = align === "center" ? x - ws.reduce((a, b) => a + b, 0) / 2 : x;
+  runs.forEach(([s, col, glow], k) => { text(s, cx, y, { font, size, weight, color: col, align: "left", alpha, glow: glow ?? 0 }); cx += ws[k]; });
+}
+function rrect(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+function panel(x, y, w, h, { alpha = 1, fill = C.ink2, stroke = C.line, r = 18, lw = 2, glow = null } = {}) {
+  if (alpha <= 0) return;
+  g.save(); g.globalAlpha *= alpha;
+  if (glow) { g.shadowColor = glow; g.shadowBlur = 24; }
+  rrect(x, y, w, h, r); g.fillStyle = fill; g.fill();
+  g.shadowBlur = 0; g.lineWidth = lw; g.strokeStyle = stroke; g.stroke(); g.restore();
+}
+function pill(s, x, y, { size = 22, color = C.amber, fill = "rgba(16,14,11,0.94)", stroke = null, alpha = 1, align = "left", font = MONO, weight = 600, padX = 18, h = null } = {}) {
+  if (alpha <= 0) return { w: 0 };
+  const tw = measure(s, size, { font, weight }), w = tw + 2 * padX, hh = h ?? Math.round(size * 2);
+  const x0 = align === "center" ? x - w / 2 : align === "right" ? x - w : x;
+  panel(x0, y, w, hh, { alpha, fill, stroke: stroke ?? color, r: hh / 2, lw: 2 });
+  text(s, x0 + padX, y + hh / 2 + size * 0.36, { font, size, weight, color, align: "left", alpha });
+  return { x: x0, w, h: hh };
+}
+/** Kicker + headline at the top of a scene. */
+function head(kicker, title, zh, alpha, { y = 74, size = 46 } = {}) {
+  text(kicker, W / 2, y, { font: MONO, size: 20, weight: 600, color: C.amber, alpha, spacing: 3 });
+  if (Array.isArray(title)) rich(title, W / 2, y + 54, size, { alpha });
+  else text(title, W / 2, y + 54, { size, alpha });
+  if (zh) text(zh, W / 2, y + 92, { font: ZH, size: 24, weight: 500, color: C.text2, alpha });
+}
+
+// ------------------------------------------------------------------ reel cabinets (real netlist runs, chain-checked)
+function decodeSignals(s) { const bin = atob(s); const bits = new Uint8Array(bin.length * 8); for (let i = 0; i < bin.length; i++) { const v = bin.charCodeAt(i); for (let k = 0; k < 8; k++) bits[i * 8 + k] = (v >> k) & 1; } return bits; }
+for (const k of ["bitRain", "carry"]) R[k].sig = R[k].signals.map(decodeSignals);
+const BR = R.bitRain, CA = R.carry;
+const tickAt = (cab, t, t0) => clamp(Math.floor((t - t0) * cab.tickHz), 0, cab.frames.length - 1);
+function screen(cab, i, x, y, size, { alpha = 1, color = C.amber, label = true } = {}) {
+  if (alpha <= 0) return;
+  g.save(); g.globalAlpha *= alpha;
+  const pad = size * 0.06, cell = (size - 2 * pad) / 8, dot = cell * 0.78;
+  rrect(x, y, size, size, size * 0.06); g.fillStyle = "#070605"; g.fill(); g.lineWidth = 2; g.strokeStyle = C.line; g.stroke();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) {
+    const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) {
+      const on = ((v >> k) & 1) ^ 1; // reverse video: the app draws a 0 bit lit
+      const cx = x + pad + k * cell + (cell - dot) / 2, cy = y + pad + r * cell + (cell - dot) / 2;
+      g.shadowBlur = on ? dot * 0.6 : 0; g.shadowColor = color; g.fillStyle = on ? color : "#1c1812";
+      rrect(cx, cy, dot, dot, dot * 0.16); g.fill();
+    }
+  }
+  g.restore();
+  if (label) {
+    text(cab.name.en, x, y - 16, { font: MONO, size: 20, weight: 600, color: C.text2, align: "left", alpha, spacing: 2 });
+    text(`SCORE ${String(cab.score[i]).padStart(3, "0")}`, x + size, y - 16, { font: MONO, size: 20, weight: 600, color, align: "right", alpha });
+  }
+}
+function die(cab, signals, x, y, w, h, alpha = 1, reveal = 1) {
+  if (alpha <= 0) return;
+  const L = cab.die, th = C.die;
+  g.save(); g.globalAlpha *= alpha; g.translate(x, y);
+  const pad = Math.max(6, Math.min(w, h) * 0.03), iw = w - 2 * pad, ih = h - 2 * pad;
+  const X = (v) => pad + v * iw, Y = (v) => pad + v * ih;
+  const cellW = Math.max(1.5, Math.min((iw / Math.max(1, L.cols)) * 0.55, 14));
+  const cellH = Math.max(1.5, Math.min((ih / Math.max(1, L.maxRows)) * 0.7, 10));
+  const lit = (sig) => !!signals[sig];
+  rrect(0, 0, w, h, 18); g.fillStyle = th.bg; g.fill(); g.lineWidth = 2; g.strokeStyle = C.line; g.stroke();
+  g.beginPath(); g.rect(0, 0, w * reveal, h); g.clip();
+  const a0 = g.globalAlpha;
+  const wires = (on, list, loop) => {
+    g.beginPath();
+    for (const [a, b] of list) {
+      const A = L.cells[a], B = L.cells[b];
+      if (lit(A[3]) !== on) continue;
+      const x0 = X(A[0]), y0 = Y(A[1]), x1 = X(B[0]), y1 = Y(B[1]);
+      g.moveTo(x0, y0);
+      if (loop) g.bezierCurveTo(x0 + iw * 0.12, y0 - ih * 0.1, x1 - iw * 0.12, y1 - ih * 0.1, x1, y1);
+      else g.bezierCurveTo((x0 + x1) / 2, y0, (x0 + x1) / 2, y1, x1, y1);
+    }
+    g.stroke();
+  };
+  g.lineWidth = Math.max(0.6, Math.min(w, h) / 800);
+  g.globalAlpha = a0 * 0.35; g.strokeStyle = th.wireOff; wires(false, L.wires, false);
+  g.globalAlpha = a0 * 0.65; g.strokeStyle = th.wireOn; g.shadowColor = th.wireOn; g.shadowBlur = 4; wires(true, L.wires, false);
+  g.globalAlpha = a0 * 0.4; g.strokeStyle = th.latchOn; g.shadowColor = th.latchOn; wires(true, L.feedback, true);
+  g.globalAlpha = a0;
+  for (const k of L.cells) {
+    const on = lit(k[3]), kind = k[2];
+    const fill = kind === "latch" ? (on ? th.latchOn : th.latchOff) : kind === "nand" || kind === "ref" ? (on ? th.nandOn : th.nandOff) : on ? th.ioOn : th.ioOff;
+    g.shadowColor = fill; g.shadowBlur = on ? (kind === "latch" ? 12 : 6) : 0; g.fillStyle = fill;
+    const big = kind === "latch" ? 1.5 : 1, cw = cellW * big, ch = cellH * big;
+    g.fillRect(X(k[0]) - cw / 2, Y(k[1]) - ch / 2, cw, ch);
+  }
+  g.restore();
+}
+
+// ------------------------------------------------------------------ live-site captures
+const cache = new Map();
+function capPath(shot, lt) {
+  const c = D.captures[shot]; if (!c) throw new Error("no capture " + shot);
+  const i = clamp(Math.floor(lt * c.fps), 0, c.frames.length - 1);
+  return `capture/${shot}/${c.frames[i]}`;
+}
+function load(p) {
+  let e = cache.get(p);
+  if (e) { cache.delete(p); cache.set(p, e); } // least-recently-used order: a frame's own images are never the oldest
+  else {
+    const im = new Image();
+    e = { im, p: new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(new Error("image " + p)); }) };
+    im.src = p; cache.set(p, e);
+    if (cache.size > 80) cache.delete(cache.keys().next().value);
+  }
+  return e.p;
+}
+const img = (p) => cache.get(p).im;
+/** Seconds into a capture at which its last distinct frame first shows (when a page has finished updating). */
+function settledAt(shot) { const c = D.captures[shot]; const last = c.frames[c.frames.length - 1]; return c.frames.indexOf(last) / c.fps; }
+
+/** A desktop browser window showing a capture. Returns the content rectangle and a CSS-px → canvas mapper. */
+function browser(shot, lt, x, y, w, { alpha = 1, url = "1-2-441.tapekit.org", tag = "1.2.441.tape · DeWEB on X Layer" } = {}) {
+  const bar = 44, h = Math.round(w * 9 / 16);
+  const rect = { x, y: y + bar, w, h, s: w / 1280 };
+  if (alpha <= 0) return rect;
+  g.save(); g.globalAlpha *= alpha;
+  g.shadowColor = "rgba(0,0,0,0.7)"; g.shadowBlur = 60; g.shadowOffsetY = 18;
+  rrect(x, y, w, h + bar, 16); g.fillStyle = "#1b1813"; g.fill();
+  g.shadowColor = "transparent";
+  g.lineWidth = 2; g.strokeStyle = "#3a332a"; g.stroke();
+  ["#ff6b5e", "#ffb547", "#7ee2a8"].forEach((c, k) => { g.beginPath(); g.arc(x + 24 + k * 22, y + bar / 2, 6.5, 0, Math.PI * 2); g.fillStyle = c; g.globalAlpha = alpha * 0.85; g.fill(); });
+  g.globalAlpha = alpha;
+  const ux = x + 110, uw = Math.min(560, w - 360);
+  rrect(ux, y + 9, uw, bar - 18, (bar - 18) / 2); g.fillStyle = "#0e0c09"; g.fill();
+  text("🔒", ux + 18, y + bar / 2 + 6, { font: SANS, size: 14, weight: 500, color: C.text3, align: "left" });
+  text(url, ux + 40, y + bar / 2 + 7, { font: MONO, size: 18, weight: 500, color: C.soft, align: "left" });
+  if (tag) text(tag, x + w - 20, y + bar / 2 + 6, { font: MONO, size: 15, weight: 600, color: C.amber, align: "right", spacing: 1 });
+  g.save(); g.beginPath(); g.roundRect(x, y + bar, w, h, [0, 0, 16, 16]); g.clip();
+  g.drawImage(img(capPath(shot, lt)), x, y + bar, w, h);
+  g.restore();
+  g.restore();
+  return rect;
+}
+function phone(shot, lt, x, y, h, { alpha = 1 } = {}) {
+  const sw = h * 390 / 844, b = 14, w = sw + 2 * b, hh = h + 2 * b;
+  if (alpha <= 0) return { x, y, w, h: hh };
+  g.save(); g.globalAlpha *= alpha;
+  g.shadowColor = "rgba(0,0,0,0.7)"; g.shadowBlur = 60; g.shadowOffsetY = 18;
+  rrect(x, y, w, hh, 56); g.fillStyle = "#1b1813"; g.fill(); g.shadowColor = "transparent";
+  g.lineWidth = 3; g.strokeStyle = "#3a332a"; g.stroke();
+  g.save(); g.beginPath(); g.roundRect(x + b, y + b, sw, h, 42); g.clip();
+  g.drawImage(img(capPath(shot, lt)), x + b, y + b, sw, h);
+  g.restore();
+  rrect(x + w / 2 - 54, y + b + 10, 108, 30, 15); g.fillStyle = "#000"; g.fill();
+  g.restore();
+  return { x, y, w, h: hh };
+}
+/** Highlight a CSS-px box of a capture (in a browser() rect) with a glowing outline. */
+function mark(rect, bx, by, bw, bh, alpha, color = C.amber) {
+  if (alpha <= 0) return null;
+  const x = rect.x + bx * rect.s, y = rect.y + by * rect.s, w = bw * rect.s, h = bh * rect.s;
+  g.save(); g.globalAlpha *= alpha; g.shadowColor = color; g.shadowBlur = 18; g.lineWidth = 3; g.strokeStyle = color;
+  rrect(x - 6, y - 6, w + 12, h + 12, 12); g.stroke(); g.restore();
+  return { x: x - 6, y: y - 6, w: w + 12, h: h + 12 };
+}
+/** A side note: a card with an EN line and a 中文 line, with an optional leader line to a point. */
+function note(en, zh, x, y, w, alpha, { color = C.amber, to = null, align = "left" } = {}) {
+  if (alpha <= 0) return;
+  w = Math.max(w, measure(en, 20) + 40, zh ? measure(zh, 17, { font: ZH, weight: 500 }) + 40 : 0);
+  const h = zh ? 80 : 54, x0 = align === "right" ? x - w : x;
+  if (to) {
+    g.save(); g.globalAlpha *= alpha; g.strokeStyle = color; g.lineWidth = 2; g.setLineDash([6, 6]);
+    g.beginPath(); g.moveTo(align === "right" ? x0 + w : x0, y + h / 2); g.lineTo(to[0], to[1]); g.stroke();
+    g.setLineDash([]); g.beginPath(); g.arc(to[0], to[1], 5, 0, Math.PI * 2); g.fillStyle = color; g.fill(); g.restore();
+  }
+  panel(x0, y, w, h, { alpha, fill: "rgba(16,14,11,0.95)", stroke: color, r: 14 });
+  text(en, x0 + 20, y + 34, { size: 20, weight: 600, color: C.text, align: "left", alpha });
+  if (zh) text(zh, x0 + 20, y + 63, { font: ZH, size: 17, weight: 500, color: C.text2, align: "left", alpha });
+}
+
+// ------------------------------------------------------------------ chrome
+function backdrop() {
+  g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+  const rg = g.createRadialGradient(W / 2, H * 0.42, 60, W / 2, H * 0.42, W * 0.7);
+  rg.addColorStop(0, "rgba(255,181,71,0.06)"); rg.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = rg; g.fillRect(0, 0, W, H);
+  g.save(); g.globalAlpha = 0.05; g.strokeStyle = "#ffb547"; g.lineWidth = 1;
+  for (let x = 0; x <= W; x += 80) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
+  for (let y = 0; y <= H; y += 80) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
+  g.restore();
+}
+function vignette() {
+  g.save(); g.globalAlpha = 0.045; g.fillStyle = "#000";
+  for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 2);
+  g.restore();
+  const v = g.createRadialGradient(W / 2, H / 2, W * 0.36, W / 2, H / 2, W * 0.72);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,0.5)");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+}
+function brandMarks(t) {
+  const a = clamp((t - S.problem) / 0.6) * clamp((S.close + 0.3 - t) / 0.5);
+  text("COIN-OP", 56, 66, { font: PIX, size: 26, weight: 400, color: C.amber, align: "left", alpha: a * 0.9, glow: 8 });
+  text("X LAYER · TAPEOUT", W - 56, 62, { font: MONO, size: 16, weight: 600, color: C.text3, align: "right", alpha: a, spacing: 2 });
+}
+function subtitles(t) {
+  if (!SUBS) return;
+  const cue = VO.find(([a, b]) => t >= a && t < b + 0.15);
+  if (!cue) return;
+  const s = SUBS === "zh" ? cue[3] : cue[2];
+  const a = clamp((t - cue[0]) / 0.15) * clamp((cue[1] + 0.15 - t) / 0.15);
+  const font = SUBS === "zh" ? ZH : SANS, base = SUBS === "zh" ? 36 : 32;
+  const tw = measure(s, base, { font, weight: 500 }), size = tw > 1560 ? Math.floor((base * 1560) / tw) : base; // long lines shrink to keep a margin
+  const w = measure(s, size, { font, weight: 500 }) + 56;
+  panel(W / 2 - w / 2, 994, w, 60, { alpha: a * 0.92, fill: "rgba(0,0,0,0.78)", stroke: "rgba(0,0,0,0)", r: 12 });
+  text(s, W / 2, 1035, { font, size, weight: 500, color: "#fff", alpha: a });
+}
+
+// ------------------------------------------------------------------ scenes
+// Each scene: { caps(t) -> [[shot, localTime], ...] to preload, draw(t) }.
+const scenes = {
+  open: {
+    draw(t) {
+      const a = sceneA(t, "open");
+      const i = tickAt(BR, t, 0.2);
+      const m = ease((t - 2.6) / 1.1);
+      const size = lerp(600, 470, m), sx = lerp((W - 600) / 2, 170, m), sy = lerp(190, 200, m);
+      screen(BR, i, sx, sy, size, { alpha: a });
+      die(BR, BR.sig[i], 760, 170, 1000, 600, a * clamp((t - 2.9) / 0.4), ease((t - 3.0) / 1.6));
+      text("die shot · every gate of BIT RAIN, switching live", 1760, 152, { font: MONO, size: 17, weight: 500, color: C.text3, align: "right", alpha: a * clamp((t - 4.2) / 0.5) });
+      const ct = ease((t - 7.6) / 2.2), ca = a * clamp((t - 7.4) / 0.4);
+      text(`${Math.round(BR.nand * ct)} NAND`, 170, 752, { font: MONO, size: 46, weight: 600, color: C.amber, align: "left", alpha: ca, glow: 10 });
+      text(`+ ${Math.round(BR.latch * ct)} LATCH`, 170, 806, { font: MONO, size: 46, weight: 600, color: C.cyan, align: "left", alpha: ca, glow: 10 });
+      const ta = a * clamp((t - 7.2) / 0.5);
+      rich([["The game ", C.text], ["is a chip.", C.amber, 18]], W / 2, 918, 76, { alpha: ta });
+      text("这款游戏，就是一颗芯片。", W / 2, 968, { font: ZH, size: 30, weight: 500, color: C.text2, alpha: ta });
+      text(`circuit #${BR.circuitId} · COIN-OP processor 0xf51f…DC2E · X Layer mainnet`, 760, 806, { font: MONO, size: 17, weight: 500, color: C.amber, align: "left", alpha: a * clamp((t - 9.6) / 0.5) });
+      text("REAL NETLIST · RECORDED RUN", W - 56, 62, { font: MONO, size: 16, weight: 600, color: C.text3, align: "right", alpha: a * clamp((t - 0.4) / 0.5), spacing: 2 });
+      text("COIN-OP", 56, 66, { font: PIX, size: 26, weight: 400, color: C.amber, align: "left", alpha: a * clamp((t - 0.4) / 0.5) * 0.9, glow: 8 });
+    },
+  },
+
+  problem: {
+    draw(t) {
+      const a = sceneA(t, "problem"), lt = t - S.problem;
+      const l1 = a * clamp((lt - 0.3) / 0.5);
+      text("Online prize games run on trust.", W / 2, 300, { size: 68, alpha: l1 * lerp(1, 0.55, clamp((lt - 9.6) / 0.6)) });
+      text("线上有奖游戏，一直建立在信任之上。", W / 2, 352, { font: ZH, size: 28, weight: 500, color: C.text2, alpha: l1 * lerp(1, 0.55, clamp((lt - 9.6) / 0.6)) });
+      const cards = [["{ }", "Modded clients", "客户端被修改"], ["999", "Faked scores", "分数被伪造"], ["SRV", "A server picks the winner", "服务器决定输赢"], ["$ ?", "Prizes that never arrive", "奖金迟迟不到账"]];
+      const cw = 380, gap = 28, x0 = (W - 4 * cw - 3 * gap) / 2;
+      cards.forEach(([glyph, en, zh], k) => {
+        const ca = a * clamp((lt - 3.9 - k * 1.25) / 0.45) * lerp(1, 0.4, clamp((lt - 9.6) / 0.6));
+        const x = x0 + k * (cw + gap), y = 430 + (1 - out((lt - 3.9 - k * 1.25) / 0.6)) * 30;
+        panel(x, y, cw, 250, { alpha: ca, fill: C.ink1 });
+        g.save(); g.globalAlpha = ca; g.fillStyle = C.bad; g.fillRect(x + 18, y, cw - 36, 4); g.restore();
+        text(glyph, x + cw / 2, y + 112, { font: PIX, size: 64, weight: 400, color: C.bad, alpha: ca, glow: 12 });
+        text(en, x + cw / 2, y + 178, { size: 27, weight: 600, alpha: ca });
+        text(zh, x + cw / 2, y + 214, { font: ZH, size: 20, weight: 500, color: C.text2, alpha: ca });
+      });
+      const qa = a * clamp((lt - 9.9) / 0.6);
+      rich([["What if the game ", C.text], ["itself", C.amber, 16], [" could check the score?", C.text]], W / 2, 830, 60, { alpha: qa });
+      text("如果游戏本身就能核对分数呢？", W / 2, 884, { font: ZH, size: 30, weight: 500, color: C.text2, alpha: qa });
+    },
+  },
+
+  built: {
+    draw(t) {
+      const a = sceneA(t, "built"), lt = t - S.built;
+      head("VERILOG  →  GATES  →  X LAYER", "Every cabinet is a circuit", "每台街机都是一颗电路", a);
+      // A: the real Verilog source
+      const pa = a * clamp((lt - 0.3) / 0.5);
+      panel(110, 210, 640, 560, { alpha: pa, fill: "#0c0a08" });
+      text("circuits/bitrain/bitrain.v", 134, 246, { font: MONO, size: 17, weight: 600, color: C.amber, align: "left", alpha: pa });
+      g.save(); g.beginPath(); g.rect(112, 262, 636, 500); g.clip();
+      const lines = D.verilog, shown = clamp((lt - 0.5) / 5.5) * lines.length, scroll = Math.max(0, shown - 19) * 25;
+      lines.forEach((l, k) => {
+        const la = pa * clamp(shown - k);
+        const kw = /^\s*(module|input|output|reg|wire|localparam)\b/.test(l);
+        text(l.slice(0, 54), 134, 292 + k * 25 - scroll, { font: MONO, size: 16, weight: 500, color: kw ? C.soft : C.text3, align: "left", alpha: la });
+      });
+      g.restore();
+      // arrow A -> B
+      const arrow = (x0, x1, y, lbl, at) => {
+        const aa = a * clamp((lt - at) / 0.4), p = ease((lt - at) / 0.7);
+        g.save(); g.globalAlpha = aa; g.strokeStyle = C.amber; g.lineWidth = 3; g.shadowColor = C.amber; g.shadowBlur = 8;
+        g.beginPath(); g.moveTo(x0, y); g.lineTo(lerp(x0, x1, p), y); g.stroke();
+        if (p > 0.95) { g.beginPath(); g.moveTo(x1, y); g.lineTo(x1 - 12, y - 8); g.lineTo(x1 - 12, y + 8); g.closePath(); g.fillStyle = C.amber; g.fill(); }
+        g.restore();
+        text(lbl, (x0 + x1) / 2, y - 16, { font: MONO, size: 16, weight: 600, color: C.soft, alpha: aa });
+      };
+      arrow(770, 860, 490, "Yosys/ABC", 3.4);
+      // B: the cells
+      const ba = a * clamp((lt - 3.9) / 0.4);
+      panel(880, 210, 420, 560, { alpha: ba, fill: "#0c0a08" });
+      text("519 cells", 1090, 252, { font: MONO, size: 18, weight: 600, color: C.text2, alpha: ba });
+      const n = BR.nand + BR.latch, cols = 23, cs = 15, gp = 2, gx = 1090 - (cols * (cs + gp)) / 2;
+      const grow = clamp((lt - 4.0) / 2.6) * n;
+      for (let k = 0; k < n; k++) {
+        const ka = ba * clamp(grow - k);
+        if (ka <= 0) break;
+        const latch = k >= BR.nand;
+        g.save(); g.globalAlpha = ka; g.fillStyle = latch ? C.cyan : C.amber; g.shadowColor = g.fillStyle; g.shadowBlur = 5;
+        g.fillRect(gx + (k % cols) * (cs + gp), 280 + Math.floor(k / cols) * (cs + gp), cs, cs); g.restore();
+      }
+      text(`${BR.nand} NAND`, 1000, 740, { font: MONO, size: 24, weight: 600, color: C.amber, alpha: ba * clamp((lt - 6.4) / 0.4) });
+      text(`${BR.latch} LATCH`, 1180, 740, { font: MONO, size: 24, weight: 600, color: C.cyan, alpha: ba * clamp((lt - 6.4) / 0.4) });
+      arrow(1320, 1410, 490, "tapeout()", 7.4);
+      // C: the circuit NFT
+      const ca = a * clamp((lt - 7.9) / 0.4);
+      panel(1430, 210, 380, 560, { alpha: ca, fill: "#0c0a08", stroke: C.amberDeep, glow: "rgba(255,181,71,0.25)" });
+      text("CIRCUIT #4", 1620, 262, { font: PIX, size: 34, weight: 400, color: C.amber, alpha: ca, glow: 10 });
+      text("BIT RAIN · ERC-721", 1620, 298, { font: MONO, size: 18, weight: 600, color: C.soft, alpha: ca });
+      die(BR, BR.sig[tickAt(BR, t, 0)], 1460, 320, 320, 220, ca, 1);
+      [["processor", "0xf51f…DC2E"], ["tapeout tx", "0x526008c9…361d"], ["block", "76,785,167"], ["netlist", "on chain · 3,423 B"]].forEach(([k, v], j) => {
+        text(k, 1456, 590 + j * 42, { font: MONO, size: 17, weight: 500, color: C.text3, align: "left", alpha: ca });
+        text(v, 1784, 590 + j * 42, { font: MONO, size: 17, weight: 600, color: C.text, align: "right", alpha: ca });
+      });
+      // terminal: the byte-for-byte rebuild
+      const ra = a * clamp((lt - 13.4) / 0.4);
+      panel(110, 800, 1700, 170, { alpha: ra, fill: "#070605", stroke: "#2e2921" });
+      const cmd = "$ pnpm -C compiler exec tsx scripts/rebuild-onchain.ts";
+      text(cmd.slice(0, Math.floor(clamp((lt - 13.6) / 1.2) * cmd.length)), 140, 842, { font: MONO, size: 19, weight: 600, color: C.soft, align: "left", alpha: ra });
+      D.rebuild.forEach((r, k) => {
+        const la = ra * clamp((lt - 15.0 - k * 0.6) / 0.3);
+        const sh = (h) => h.slice(0, 10) + "…" + h.slice(-4);
+        text(`${r.file.padEnd(18)} → circuit #${r.id}   built ${fmt(r.bytes)} B ${sh(r.built)}   chain ${fmt(r.bytes)} B ${sh(r.chain)}`, 140, 884 + k * 34, { font: MONO, size: 18, weight: 500, color: C.text2, align: "left", alpha: la });
+        text("MATCH", 1780, 884 + k * 34, { font: MONO, size: 18, weight: 600, color: C.ok, align: "right", alpha: la, glow: 8 });
+      });
+      text(`byte for byte · X Layer block ${fmt(D.rebuildBlock)}`, 1780, 842, { font: MONO, size: 16, weight: 600, color: C.ok, align: "right", alpha: ra * clamp((lt - 16.4) / 0.4) });
+    },
+  },
+
+  arcade: {
+    caps: (t) => [["landing", t - S.arcade]],
+    draw(t) {
+      const a = sceneA(t, "arcade"), lt = t - S.arcade;
+      head("LIVE ON X LAYER MAINNET", [["The whole arcade is stored ", C.text], ["on chain.", C.amber]], "整个街机厅都存放在链上（DeWEB）", a);
+      const s = lerp(1.03, 1, out(lt / 1.2)), w = 1240 * s;
+      const r = browser("landing", lt, 340 - (w - 1240) / 2, 190, w, { alpha: a });
+      note("Site files live on X Layer", "网站文件存放在 X Layer 上", W - 20, 196, 0, a * win(t, 48.6, 53.6), { align: "right", to: [r.x + 520, r.y - 22] });
+      const side = [[54.4, "Screen = output pins", "屏幕 = 输出引脚"], [57.6, "Presses = input pins", "按键 = 输入引脚"], [62.2, "Claim = input bits", "成绩 = 输入位"], [66.4, "Prize = in the coin box", "奖金 = 投币箱里"]];
+      side.forEach(([at, en, zh], k) => note(en, zh, W - 20, 300 + k * 100, 0, a * win(t, at, 71.6), { align: "right", color: k === 3 ? C.ok : C.amber }));
+    },
+  },
+
+  play: {
+    caps: (t) => [["play", t - S.play + 1.0], ["phone", t - S.play]],
+    draw(t) {
+      const a = sceneA(t, "play"), lt = t - S.play;
+      head("FREE PLAY · NO WALLET · EN / 中文", [["Play free, on a simulator ", C.text], ["bit-exact", C.amber], [" with the chip.", C.text]], "免费游玩，模拟器与芯片比特级一致", a);
+      const r = browser("play", lt + 1.0, 110, 196, 1200, { alpha: a * clamp(lt / 0.4) });
+      text("Practice run on the live site · nothing is submitted", 110 + 600, 196 + 44 + 675 + 40, { font: MONO, size: 18, weight: 500, color: C.text3, alpha: a });
+      const pa = a * clamp((lt - 0.5) / 0.5);
+      const p = phone("phone", lt, 1440, 180 + (1 - out((lt - 0.5) / 0.7)) * 40, 720, { alpha: pa });
+      text("OKX Wallet in-app browser · 中文", p.x + p.w / 2, 960, { font: MONO, size: 18, weight: 500, color: C.text3, alpha: pa });
+    },
+  },
+
+  tourney: {
+    caps: (t) => [["tournament", t - S.tourney + 4.4]],
+    draw(t) {
+      const a = sceneA(t, "tourney"), lt = t - S.tourney;
+      head("SPONSORED TOURNAMENTS", [["The prize pool sits in the cabinet's own ", C.text], ["coin box.", C.amber]], "奖池存放在街机自己的投币箱里", a);
+      const r = browser("tournament", lt + 4.4, 340, 190, 1240, { alpha: a });
+      const b1 = mark(r, 296, 190, 124, 76, a * win(t, 87.0, 90.6, 0.3, 0.3));
+      if (b1) note("Sponsor-funded pool", "赞助方出资的奖池", r.x + 16, b1.y - 2, 0, a * win(t, 87.0, 90.6, 0.3, 0.3), { to: [b1.x, b1.y + b1.h / 2] });
+      const b2 = mark(r, 296, 280, 373, 36, a * win(t, 88.4, 90.6, 0.3, 0.3), C.ok);
+      if (b2) note("ERC-6551 coin box", "ERC-6551 投币箱", r.x + 16, b2.y + 60, 0, a * win(t, 88.4, 90.6, 0.3, 0.3), { color: C.ok, to: [b2.x, b2.y + b2.h / 2] });
+      note("Only CabinetEngine can move it", "只有 CabinetEngine 可以动用", W - 20, 330, 0, a * win(t, 93.0, 99.6), { align: "right", color: C.ok });
+      note("Sealed until the close", "截止前成绩密封", W - 20, 450, 0, a * win(t, 95.4, 99.6), { align: "right" });
+      note("Reveal, then 30-min challenge", "揭示后有 30 分钟挑战期", W - 20, 570, 0, a * win(t, 96.6, 99.6), { align: "right" });
+    },
+  },
+
+  verify: {
+    draw(t) {
+      const a = sceneA(t, "verify"), lt = t - S.verify, F = D.fork;
+      head("MAINNET FORK · REAL TAPEOUT + COIN-OP CONTRACTS · TEST CABINET", [["A cheater meets ", C.text], ["the chip.", C.amber]], "作弊者遇上芯片", a);
+      text("forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol  ·  reproducible from the README", W / 2, 196, { font: MONO, size: 16, weight: 500, color: C.text3, alpha: a * clamp((lt - 1) / 0.5) });
+      // Leaderboard
+      const la = a * clamp((lt - 0.8) / 0.4);
+      panel(130, 230, 700, 400, { alpha: la, fill: C.ink1 });
+      text("LEADERBOARD · REVEALED SCORES", 160, 274, { font: MONO, size: 18, weight: 600, color: C.text2, align: "left", alpha: la, spacing: 1 });
+      const fakeIn = clamp((lt - 7.4) / 0.6), struck = clamp((lt - 20.6) / 0.5), gone = ease((lt - 21.6) / 0.7);
+      const rows = [
+        { name: "Player C", score: F.carol, fake: true, at: 7.4 },
+        { name: "Player A", score: F.alice, at: 1.4 },
+        { name: "Player B", score: F.bob, at: 2.2 },
+      ];
+      let slot = 0;
+      rows.forEach((row) => {
+        const ra = la * clamp((lt - row.at) / 0.4) * (row.fake ? 1 - gone : 1);
+        const pos = row.fake ? 0 : (fakeIn > 0 ? lerp(slot, slot + 1, ease(fakeIn) * (1 - gone)) : slot);
+        if (!row.fake) slot++;
+        const y = 300 + pos * 96 + (row.fake ? (1 - out(fakeIn)) * -30 : 0);
+        if (ra <= 0) return;
+        const fakeCol = row.fake ? (struck > 0 ? C.bad : C.amber) : C.text;
+        panel(160, y, 640, 78, { alpha: ra, fill: row.fake ? "rgba(255,107,94,0.08)" : C.ink2, stroke: row.fake ? C.bad : C.line, r: 14 });
+        const rank = row.fake ? 1 : (fakeIn > 0 && gone < 1 ? pos + 1 : pos + 1);
+        text(`#${Math.round(rank)}`, 190, y + 50, { font: MONO, size: 24, weight: 600, color: C.text3, align: "left", alpha: ra });
+        text(row.name, 270, y + 50, { size: 28, weight: 600, color: C.text, align: "left", alpha: ra });
+        text(String(row.score), 770, y + 52, { font: PIX, size: 40, weight: 400, color: fakeCol, align: "right", alpha: ra, glow: row.fake ? 12 : 0 });
+        if (row.fake && struck > 0) {
+          g.save(); g.globalAlpha = ra; g.strokeStyle = C.bad; g.lineWidth = 4; g.beginPath(); g.moveTo(180, y + 40); g.lineTo(lerp(180, 780, struck), y + 40); g.stroke(); g.restore();
+        }
+      });
+      if (lt > 21.4) pill(`STRUCK OUT · bond ${F.bond} OKB → challenger`, 480, 580, { size: 18, color: C.bad, align: "center", alpha: a * clamp((lt - 21.4) / 0.4) });
+      // Challenge
+      const ca = a * clamp((lt - 12.2) / 0.4);
+      panel(900, 230, 890, 400, { alpha: ca, fill: C.ink1 });
+      text("WATCHTOWER  →  challenge(claim C, final chunk)", 930, 274, { font: MONO, size: 18, weight: 600, color: C.amber, align: "left", alpha: ca });
+      text("ReplayVerifier re-runs it with processor.step()", 930, 306, { size: 20, weight: 500, color: C.soft, align: "left", alpha: ca });
+      const nT = F.challengeTicks, prog = clamp((lt - 13.6) / 5.2) * nT;
+      for (let k = 0; k < nT; k++) {
+        const ka = ca * clamp(prog - k);
+        if (ka <= 0) continue;
+        const x = 930 + (k % 4) * 212, y = 336 + Math.floor(k / 4) * 70;
+        panel(x, y, 196, 56, { alpha: ka, fill: C.ink2, r: 10 });
+        text(`step()  tick ${k + 1}`, x + 16, y + 36, { font: MONO, size: 18, weight: 600, color: C.text2, align: "left", alpha: ka });
+        text("✓", x + 178, y + 37, { font: SANS, size: 20, weight: 600, color: C.cyan, align: "right", alpha: ka });
+      }
+      const gas = Math.round(F.challengeGas * clamp(prog / nT));
+      text(`gas ${fmt(gas)}`, 930, 500, { font: MONO, size: 20, weight: 600, color: C.text3, align: "left", alpha: ca * clamp(prog) });
+      const va = a * clamp((lt - 19.6) / 0.4);
+      panel(930, 530, 830, 76, { alpha: va, fill: "rgba(255,107,94,0.12)", stroke: C.bad, r: 14, glow: "rgba(255,107,94,0.4)" });
+      text(`Verdict: WrongScore  ·  the chip does not reach ${F.carol}`, 1345, 579, { font: MONO, size: 24, weight: 600, color: C.bad, alpha: va });
+      // Coin box payout
+      const pa = a * clamp((lt - 21.6) / 0.4);
+      const legs = [["1st · Player A", F.first, C.ok], ["2nd · Player B", F.second, C.ok], ["Creator split", F.creator, C.soft], ["Platform split", F.platform, C.soft], ["Unfilled 3rd → sponsor", F.refund, C.text2]];
+      const land = (k) => clamp((lt - 22.4 - k * 0.7) / 0.6);
+      const left = F.pool - legs.reduce((s, l, k) => s + (land(k) >= 1 ? l[1] : 0), 0);
+      panel(130, 680, 420, 250, { alpha: pa, fill: C.ink2, stroke: C.amberDeep, r: 22 });
+      g.save(); g.globalAlpha = pa; g.fillStyle = "#070605"; rrect(280, 704, 120, 14, 7); g.fill(); g.restore();
+      text("COIN BOX · ERC-6551", 340, 770, { font: MONO, size: 20, weight: 600, color: C.text2, alpha: pa, spacing: 2 });
+      text(`${left.toFixed(2)} USDT0`, 340, 840, { font: MONO, size: 46, weight: 600, color: left === 0 ? C.ok : C.amber, alpha: pa, glow: 12 });
+      text("paid by finalize · only the engine moves it", 340, 890, { font: MONO, size: 15, weight: 500, color: C.text3, alpha: pa });
+      legs.forEach(([lbl, amt, col], k) => {
+        const x = 640 + (k % 3) * 390, y = 690 + Math.floor(k / 3) * 128, p = land(k);
+        const ka = pa * clamp((lt - 22.0 - k * 0.7) / 0.3);
+        panel(x, y, 360, 104, { alpha: ka, fill: C.ink1, stroke: p >= 1 ? col : C.line, r: 16 });
+        text(lbl, x + 22, y + 40, { size: 22, weight: 600, color: C.text2, align: "left", alpha: ka });
+        text(`${amt} USDT0`, x + 22, y + 82, { font: MONO, size: 30, weight: 600, color: p >= 1 ? col : C.text3, align: "left", alpha: ka });
+        if (p > 0 && p < 1) {
+          const u = ease(p), sx = 550, sy = 800, ex = x + 20, ey = y + 52;
+          g.save(); g.globalAlpha = a; g.fillStyle = C.amber; g.shadowColor = C.amber; g.shadowBlur = 16;
+          g.beginPath(); g.arc(lerp(sx, ex, u), lerp(sy, ey, u) - Math.sin(u * Math.PI) * 60, 11, 0, Math.PI * 2); g.fill(); g.restore();
+        }
+      });
+    },
+  },
+
+  proof: {
+    caps: (t) => [["proof", proofT(t - S.proof)]],
+    draw(t) {
+      const a = sceneA(t, "proof"), lt = t - S.proof;
+      head("VERIFY IT YOURSELF · NO WALLET", [["Your browser re-runs the chip ", C.text], ["against mainnet.", C.amber]], "你的浏览器对照主网重跑这颗芯片", a);
+      const ct = proofT(lt), r = browser("proof", ct, 340, 190, 1240, { alpha: a });
+      const done = settledAt("proof");
+      if (ct > 2.2 && ct < done) pill("▶▶  2.2× · waiting on public RPC calls", r.x + r.w - 16, r.y + r.h - 54, { size: 16, color: C.text2, align: "right", alpha: a });
+      mark(r, 55, 300, 390, 175, a * win(ct, 2.2, done + 0.2, 0.3, 0.3) * 0.8, C.amber);
+      const m = mark(r, 55, 478, 390, 100, a * clamp((ct - done - 0.1) / 0.3), C.ok);
+      if (m) note("Browser and chain agree", "浏览器与链上结果一致", W - 20, m.y + 6, 0, a * clamp((ct - done - 0.2) / 0.3), { align: "right", color: C.ok, to: [m.x + m.w, m.y + m.h / 2] });
+      note("Netlist read from the processor", "从处理器读取网表", W - 20, 320, 0, a * win(t, 129.6, 140.6), { align: "right" });
+      note("8 random step() calls, both sides", "8 次随机 step()：本地与链上", W - 20, 420, 0, a * win(t, 135.2, 140.6), { align: "right" });
+    },
+  },
+
+  grow: {
+    caps: (t) => [["sponsor", t - S.grow], ["create", t - S.grow - 0.6]],
+    draw(t) {
+      const a = sceneA(t, "grow"), lt = t - S.grow;
+      head("SPONSORS · CREATORS", [["Anyone can fund a tournament, or ", C.text], ["ship a cabinet.", C.amber]], "任何人都能赞助锦标赛，或上架自己的街机", a);
+      const la = a * clamp(lt / 0.4), ra = a * clamp((lt - 0.6) / 0.4);
+      text("Sponsor from your wallet", 100 + 420, 232, { size: 26, weight: 600, alpha: la });
+      text("从钱包赞助锦标赛", 100 + 420, 262, { font: ZH, size: 18, weight: 500, color: C.text2, alpha: la });
+      browser("sponsor", lt, 100, 284, 840, { alpha: la, tag: "#/sponsor" });
+      text("Tape out from your browser", 980 + 420, 232, { size: 26, weight: 600, alpha: ra });
+      text("在浏览器里流片并上架", 980 + 420, 262, { font: ZH, size: 18, weight: 500, color: C.text2, alpha: ra });
+      browser("create", lt - 0.6, 980, 284, 840, { alpha: ra, tag: "#/create" });
+      const ba = a * clamp((lt - 6.6) / 0.5);
+      const chips = [["Platform fee · platformBps", C.amber], ["Creator fee · creatorBps", C.amber], ["Season 0: both 0%", C.ok], ["Paid-entry pools: off in v0", C.text2]];
+      let x = 0; const ws = chips.map(([s]) => measure(s, 21, { font: MONO }) + 36 + 24); const tot = ws.reduce((p, q) => p + q, -24);
+      x = (W - tot) / 2;
+      chips.forEach(([s, col], k) => { pill(s, x, 880, { size: 21, color: col, alpha: ba * clamp((lt - 6.6 - k * 0.5) / 0.4) }); x += ws[k]; });
+      text("live contract parameters on TournamentHub · 合约参数", W / 2, 960, { font: MONO, size: 16, weight: 500, color: C.text3, alpha: ba });
+    },
+  },
+
+  stack: {
+    draw(t) {
+      const a = sceneA(t, "stack"), lt = t - S.stack, M = D.metrics;
+      head("BUILT ON TAPEOUT", [["Every piece runs on ", C.text], ["X Layer.", C.amber]], "每一部分都运行在 X Layer 上", a);
+      const tiles = [["Processor + transistors", "our own CPU #441 · mint · tapeout", "处理器与晶体管"], ["step() · eval()", "the chip re-runs disputed play", "芯片重跑有争议的对局"], ["ERC-6551 containers", "one coin box per cabinet", "每台街机一个投币箱"], ["DeWEB + TapeKit", "the site lives at 1.2.441.tape", "网站部署在链上"], ["TapeSend", "ghost challenges · payout receipts", "幽灵挑战与付奖回执"], ["Verilog → cells", "Yosys/ABC to NAND + LATCH", "从 Verilog 到逻辑单元"]];
+      const tw = 520, th = 170, gp = 28, x0 = (W - 3 * tw - 2 * gp) / 2;
+      tiles.forEach(([h, d, zh], k) => {
+        const on = clamp((lt - 0.6 - k * 1.25) / 0.4), ka = a * lerp(0.25, 1, on) * clamp(lt / 0.4);
+        const x = x0 + (k % 3) * (tw + gp), y = 220 + Math.floor(k / 3) * (th + gp);
+        panel(x, y, tw, th, { alpha: ka, fill: C.ink1, stroke: on > 0.5 ? C.amberDeep : C.line, glow: on > 0.5 ? "rgba(255,181,71,0.18)" : null });
+        text(h, x + 28, y + 60, { size: 30, weight: 600, color: on > 0.5 ? C.amber : C.text2, align: "left", alpha: ka });
+        text(d, x + 28, y + 100, { font: MONO, size: 18, weight: 500, color: C.soft, align: "left", alpha: ka });
+        text(zh, x + 28, y + 136, { font: ZH, size: 18, weight: 500, color: C.text3, align: "left", alpha: ka });
+      });
+      const sa = a * clamp((lt - 2.0) / 0.5);
+      panel(x0, 640, 3 * tw + 2 * gp, 260, { alpha: sa, fill: "#0c0a08" });
+      text("SEASON 0 · READ FROM CHAIN", x0 + 32, 686, { font: MONO, size: 18, weight: 600, color: C.amber, align: "left", alpha: sa, spacing: 2 });
+      text(`block ${fmt(M.block)} · pnpm -C web exec tsx scripts/metrics.ts`, x0 + 3 * tw + 2 * gp - 32, 686, { font: MONO, size: 16, weight: 500, color: C.text3, align: "right", alpha: sa });
+      const stats = [[String(M.circuits), "circuits taped out", "已流片电路"], [String(M.cabinets), "cabinets listed", "已上架街机"], [String(M.tournaments), "sponsored tournaments", "赞助锦标赛"], [`${M.inBoxes}`, "USDT0 in coin boxes", "投币箱中的 USDT0"]];
+      const cw = (3 * tw + 2 * gp) / 4;
+      stats.forEach(([v, en, zh], k) => {
+        const ka = sa * clamp((lt - 2.3 - k * 0.3) / 0.4), cx = x0 + cw * k + cw / 2;
+        text(v, cx, 790, { font: PIX, size: 72, weight: 400, color: C.amber, alpha: ka, glow: 14 });
+        text(en, cx, 836, { size: 22, weight: 600, color: C.text, alpha: ka });
+        text(zh, cx, 868, { font: ZH, size: 17, weight: 500, color: C.text2, alpha: ka });
+      });
+    },
+  },
+
+  close: {
+    draw(t) {
+      const lt = t - S.close, a = clamp(lt / 0.6);
+      const i = tickAt(BR, t, 0);
+      screen(BR, i, W / 2 - 140, 120, 280, { alpha: a * 0.95, label: false });
+      text("COIN-OP", W / 2, 560, { font: PIX, size: 168, weight: 400, color: C.amber, alpha: a, glow: 32 });
+      const ta = clamp((lt - 2.9) / 0.6);
+      text("Every machine is a chip.", W / 2, 650, { size: 58, alpha: ta });
+      text("每一台街机，都是一颗芯片。", W / 2, 704, { font: ZH, size: 30, weight: 500, color: C.text2, alpha: ta });
+      const la = clamp((lt - 4.0) / 0.5);
+      g.save(); g.globalAlpha = la; rrect(W / 2 - 330, 754, 660, 86, 43); g.fillStyle = C.amber; g.shadowColor = C.amber; g.shadowBlur = 26; g.fill(); g.restore();
+      text("Play: 1-2-441.tapekit.org", W / 2, 810, { font: MONO, size: 32, weight: 600, color: "#1d1408", alpha: la });
+      text("github.com/Manuel-dev01/coin-op  ·  @coinop_tape  ·  1.2.441.tape", W / 2, 900, { font: MONO, size: 22, weight: 500, color: C.soft, alpha: clamp((lt - 4.6) / 0.5) });
+      text("X Layer TapeOut Accelerate · EN / 中文", W / 2, 942, { font: MONO, size: 18, weight: 500, color: C.text3, alpha: clamp((lt - 4.9) / 0.5), spacing: 1 });
+    },
+  },
+};
+
+/** Proof scene: real time until the click, the RPC wait sped up 2.2x (labelled on screen), then hold on the result. */
+function proofT(lt) {
+  const click = 2.1, done = settledAt("proof"), k = 2.2;
+  if (lt < click - 0.3) return lt + 0.3;
+  return Math.min(done + 0.4, click + (lt - (click - 0.3)) * k);
+}
+function active(t) { return SCENES.filter((s) => t >= s.t - 0.01 && t < NEXT[s.id] + 0.5); }
+
+window.render = async (t) => {
+  const act = active(t);
+  const paths = act.flatMap((s) => (scenes[s.id].caps ? scenes[s.id].caps(t).map(([shot, lt]) => capPath(shot, lt)) : []));
+  await Promise.all(paths.map(load));
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  backdrop();
+  for (const s of act) scenes[s.id].draw(t);
+  brandMarks(t);
+  vignette();
+  subtitles(t);
+  const f = Math.max(1 - clamp(t / 0.5), clamp((t - (DURATION - 1.4)) / 1.4));
+  if (f > 0) { g.fillStyle = `rgba(0,0,0,${f})`; g.fillRect(0, 0, W, H); }
+};
+</script>
+</body>
+</html>
