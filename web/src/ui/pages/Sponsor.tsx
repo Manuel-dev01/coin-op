@@ -1,16 +1,20 @@
 /**
- * Sponsor (App 3 · 22, 23). What works today: the payout calculator, using TournamentHub's exact rules
- * (contracts/src/TournamentHub.sol createTournament / finalize). Funding needs the contracts on mainnet: "coming soon".
- * The report (23) needs finished tournaments, so it is an honest empty state.
+ * Sponsor (App 3 · 22, 23). The payout calculator uses TournamentHub's exact rules (createTournament / finalize). Funding
+ * (approve USDT0, then createTournament from the sponsor's wallet) and the report from chain load with the tournament
+ * code (SponsorFund.tsx) while the contracts are deployed.
  */
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { cabinets } from "../../cabinets";
 import { formatUnits } from "../../lib/format";
 import { pick, useI18n } from "../../lib/i18n";
 import { href } from "../../lib/router";
 import { S } from "../landing/css";
+import { deployment } from "../../lib/deployment";
 import { disabledBtn, LABEL, themeOf } from "../app/kit";
 import { ComingSoon } from "../app/Shell";
+
+const FundPanel = lazy(() => import("./SponsorFund").then((m) => ({ default: m.FundPanel })));
+const SponsorReports = lazy(() => import("./SponsorFund").then((m) => ({ default: m.SponsorReports })));
 
 const PRESETS: Record<"top3" | "top10", number[]> = {
   top3: [5000, 2500, 1000],
@@ -31,7 +35,7 @@ export function splitOk(prizeBps: number[], creatorBps: number, platformBps: num
   return prizeBps.length >= 1 && prizeBps.length <= 10 && prizeBps.every((b) => b > 0) && prizeBps.reduce((a, b) => a + b, 0) + creatorBps + platformBps <= 10000;
 }
 
-export function SponsorPage() {
+export function SponsorPage({ onConnect = () => {} }: { onConnect?: () => void } = {}) {
   const { t, lang } = useI18n();
   const real = cabinets.filter((c) => !c.demo);
   const [cab, setCab] = useState(real[0]?.id ?? "");
@@ -44,7 +48,7 @@ export function SponsorPage() {
     return m ? BigInt(m[1]!) * 10n ** BigInt(DECIMALS) + BigInt((m[2] ?? "").padEnd(DECIMALS, "0") || "0") : null;
   }, [poolText]);
   const bps = PRESETS[preset];
-  const creatorBps = 1000, platformBps = 500; // example values: set per tournament by the sponsor
+  const creatorBps = 0, platformBps = 0; // what the funding flow sends (Season 0: everything not won goes back to the sponsor)
   const L = pool !== null && pool > 0n ? legs(pool, bps, creatorBps, platformBps) : null;
   const ok = splitOk(bps, creatorBps, platformBps);
   const u = (v: bigint) => formatUnits(v, DECIMALS);
@@ -89,9 +93,19 @@ export function SponsorPage() {
       </div>
       <div style={S("font-size:12px;color:#938a7a;line-height:1.5")}>{t("sp.calcNote")}{ok ? "" : ` ✗ ${t("sp.badSplit")}`}</div>
       <div style={S("background:#1a1712;border-radius:12px;padding:12px;font-size:13px;line-height:1.55;color:#cfc6b6")}>{t("sp.fixed")}</div>
-      <div aria-disabled="true" style={disabledBtn(54)}>{t("sp.fund")}<span style={S("font:500 10px 'IBM Plex Mono',monospace;color:#938a7a")}>{t("common.soon")}</span></div>
+      {deployment() ? (
+        <Suspense fallback={<div aria-disabled="true" style={disabledBtn(54)}>{t("sp.fund")}</div>}>
+          <FundPanel cabinet={cab} pool={pool} prizeBps={bps} onConnect={onConnect} />
+        </Suspense>
+      ) : (
+        <div aria-disabled="true" style={disabledBtn(54)}>{t("sp.fund")}<span style={S("font:500 10px 'IBM Plex Mono',monospace;color:#938a7a")}>{t("common.soon")}</span></div>
+      )}
       <span style={LABEL}>{t("sp.reportLabel")}</span>
-      <ComingSoon title={t("sp.reportT")} body={t("sp.reportB")} cta={<a href={href("proof")} style={S("color:#ffb547;font-weight:600;font-size:14px;text-decoration:none")}>{t("nav.proof")} ›</a>} />
+      {deployment() ? (
+        <Suspense fallback={null}><SponsorReports /></Suspense>
+      ) : (
+        <ComingSoon title={t("sp.reportT")} body={t("sp.reportB")} cta={<a href={href("proof")} style={S("color:#ffb547;font-weight:600;font-size:14px;text-decoration:none")}>{t("nav.proof")} ›</a>} />
+      )}
     </div>
   );
 }

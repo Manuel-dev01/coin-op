@@ -111,7 +111,7 @@ export function App() {
   else if (page === "tournaments") (tab = "tournaments"), (body = <TournamentsPage />);
   else if (page === "tournament") (tab = "tournaments"), (body = b === "play" ? <TournamentPlayPage key={a} id={a} onConnect={openSheet} /> : <TournamentPage key={a} id={a} onConnect={openSheet} />);
   else if (page === "me") (tab = "me"), (body = <MePage onConnect={openSheet} tab={a} />);
-  else if (page === "sponsor") (tab = "sponsor"), (body = <SponsorPage />);
+  else if (page === "sponsor") (tab = "sponsor"), (body = <SponsorPage onConnect={openSheet} />);
   else if (page === "create" && a === "preview") {
     tab = "create";
     body = <CreatePreview />;

@@ -40,3 +40,52 @@ describe("creator check", () => {
     expect(r.lints.some((l) => !l.ok && /5000/.test(l.text))).toBe(true);
   });
 });
+
+import { decodeFunctionData, encodeEventTopics, encodeAbiParameters, type Address, type Hex } from "viem";
+import { createData, DURATIONS, erc20Abi, GUARDED_BOND, nextStep, planParams, sponsorAbi, tidFromReceipt, USDT0, approveData } from "../src/lib/sponsorFlow";
+
+describe("sponsor funding flow", () => {
+  const HUB = "0x5751d48dBdda49bAC6360f14186842E77B5D3Fd5" as Address;
+  const ME = "0x1c300168D7B743b38c2a17B28aC944910C71Af13" as Address;
+  const ok = { paused: false, allowed: true, balance: 50_000_000n, allowance: 0n, okb: 10n ** 16n, now: 1_796_600_000n };
+
+  it("plans exactly what createTournament accepts: free entry, guarded bond, 0% creator and platform", () => {
+    const p = planParams({ cabinetId: 1n, pool: 25_000_000n, prizeBps: [5000, 3000, 2000], duration: "h24", now: ok.now });
+    expect(p).toMatchObject({ cabinetId: 1n, token: USDT0, pool: 25_000_000n, entryFee: 0n, start: ok.now, end: ok.now + 86_400n, bond: GUARDED_BOND, creatorBps: 0, platformBps: 0, perPlayerSeed: false });
+    for (const d of Object.values(DURATIONS)) {
+      expect(d.reveal).toBeGreaterThanOrEqual(600); // MIN_REVEAL_WINDOW
+      expect(d.reveal).toBeLessThanOrEqual(2 * 86_400); // MAX_REVEAL_WINDOW
+      expect(d.secs).toBeLessThanOrEqual(30n * 86_400n); // MAX_DURATION
+    }
+    expect(splitOk(p.prizeBps, p.creatorBps, p.platformBps)).toBe(true);
+  });
+
+  it("round-trips the createTournament and approve calldata", () => {
+    const p = planParams({ cabinetId: 2n, pool: 7n, prizeBps: [10000], duration: "h1", now: 100n });
+    const d = decodeFunctionData({ abi: sponsorAbi, data: createData(p) });
+    expect(d.functionName).toBe("createTournament");
+    expect((d.args![0] as { pool: bigint; end: bigint }).end).toBe(3700n);
+    const a = decodeFunctionData({ abi: erc20Abi, data: approveData(HUB, 7n) });
+    expect(a.args).toEqual([HUB, 7n]);
+  });
+
+  it("picks the next step: connect, blockers, approve, then create", () => {
+    expect(nextStep(null, null, 1n)).toBe("connect");
+    expect(nextStep({ ...ok, paused: true }, ME, 1n)).toBe("paused");
+    expect(nextStep({ ...ok, allowed: false }, ME, 1n)).toBe("notAllowed");
+    expect(nextStep(ok, ME, null)).toBe("noPool");
+    expect(nextStep(ok, ME, 0n)).toBe("noPool");
+    expect(nextStep(ok, ME, 60_000_000n)).toBe("short");
+    expect(nextStep({ ...ok, okb: 0n }, ME, 1n)).toBe("gas");
+    expect(nextStep(ok, ME, 1n)).toBe("approve");
+    expect(nextStep({ ...ok, allowance: 1n }, ME, 1n)).toBe("create");
+  });
+
+  it("reads the new tournament id from the receipt, only from the hub's own event", () => {
+    const topics = encodeEventTopics({ abi: sponsorAbi, eventName: "TournamentCreated", args: { tid: 3n, cabinetId: 1n, sponsor: ME } }) as Hex[];
+    const data = encodeAbiParameters([{ type: "address" }, { type: "uint256" }, { type: "uint64" }, { type: "uint64" }, { type: "address" }], [USDT0, 5n, 1n, 2n, ME]);
+    const log = { address: HUB.toLowerCase(), topics, data };
+    expect(tidFromReceipt(HUB, { status: "0x1", logs: [log] })).toBe(3n);
+    expect(tidFromReceipt(HUB, { status: "0x1", logs: [{ ...log, address: USDT0 }] })).toBeNull();
+  });
+});

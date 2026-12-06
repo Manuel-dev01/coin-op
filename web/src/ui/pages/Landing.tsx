@@ -263,7 +263,11 @@ function Lower({ t, open, setOpen, refCab, factory }: { t: (typeof LANDING)["en"
             <div style={kick}>{t.spK}</div>
             <h2 style={{ ...h2, textWrap: "balance" } as CSSProperties}>{t.spT}</h2>
             <p style={S("margin:0;font-size:16px;line-height:1.6;color:#cfc6b6;max-width:500px;text-wrap:pretty")}>{t.spB}</p>
-            <span aria-disabled="true" style={S("align-self:flex-start;height:52px;padding:0 22px;border-radius:14px;background:#2a2419;color:#938a7a;display:flex;align-items:center;font-weight:600")}>{t.spCta} · {t.soon}</span>
+            {deployment() ? (
+              <a href={href("sponsor")} style={S("align-self:flex-start;height:52px;padding:0 22px;border-radius:14px;background:#ffb547;color:#1d1408;display:flex;align-items:center;font-weight:600;text-decoration:none")}>{t.spCta} ›</a>
+            ) : (
+              <span aria-disabled="true" style={S("align-self:flex-start;height:52px;padding:0 22px;border-radius:14px;background:#2a2419;color:#938a7a;display:flex;align-items:center;font-weight:600")}>{t.spCta} · {t.soon}</span>
+            )}
           </div>
           <div style={S("background:#f3ecdf;color:#1d1408;border-radius:4px;padding:28px;display:flex;flex-direction:column;gap:18px;transform:rotate(1.2deg);box-shadow:0 30px 60px rgba(0,0,0,.5)")}>
             <div style={S("display:flex;justify-content:space-between;font:600 10px 'IBM Plex Mono',monospace;color:#5c5446")}><span>{t.repT} · BIT RAIN</span><span style={S("border:1px solid #c9a46b;color:#8a4b00;border-radius:3px;padding:1px 5px")}>{t.sample}</span></div>
