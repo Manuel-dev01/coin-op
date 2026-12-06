@@ -23,8 +23,16 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
     automatically (`--withdraw-min`, default 0.002 OKB). Without that, about 13 bonded fakes empty a 0.012 OKB wallet
     (pre-launch audit 2026-12-05, contracts-2 / webflow-1).
   - Decoy tournaments: anyone can create a funded (pool > 0), bond-0 tournament on our cabinets. A watchtower
-    without `--tids` would pay to challenge fakes there. Run it with `--tids` set to the tournaments we fund, and pause
-    `createTournament` (`setPaused`) once ours exist.
+    without a filter would pay to challenge fakes there.
+    - **Policy since 2026-12-06 (open sponsoring):** the hub is unpaused (`setPaused(false)`, tx `0xed5432…379b`,
+      block 77,765,241) so sponsors can create tournaments from the Sponsor page. The hosted watchtower runs with
+      `--tids 1,2 --guard-min-bond 0.001`: it guards the listed tournaments plus any tournament whose player bond is
+      at least 0.001 OKB, which covers a challenge's gas. The Sponsor page always creates tournaments at that bond.
+      Tournaments with a smaller bond are still verifiable by anyone with the public `ReplayVerifier`, but COIN-OP
+      does not spend gas on them.
+    - **Payout float (liveness, not funds):** each payout pays TapeOut's container fee (0.0013 or 0.0033 OKB) from
+      the engine's own float. Many small sponsored tournaments can use the float up; payouts then wait, nothing is
+      lost, and anyone can top up the engine. The watchtower alerts below 0.01 OKB (`--min-float`).
 - **Bots and replay copying.** Verification proves a replay is genuine. It does not prove a human played it.
   - Replay copying and prefix extension are blocked by commit–reveal (CONTRACTS.md §5.4, `test_copying_isBlocked`).
   - `perPlayerSeed` is **not** a copy protection: matching a 16-bit seed takes seconds (`sim/scripts/seed-grind.ts`).
@@ -52,6 +60,14 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
   - wire the hub once.
 
   It cannot touch pools, legs, claims, bonds or containers.
+- **Hot keys on Railway (user decision 2026-12-06).** The watchtower and TapeSend relay keys are Railway service
+  variables as well as `.env` (docs/HOSTING.md). Each wallet holds only gas (alerts at 0.01 / 0.002 OKB); the relay
+  wallet also holds the lobby NFT (circuit #1), which controls the lobby container's TapeSend outbox but no prize
+  money. A leaked hot key can spend that gas and send lobby messages; it cannot move pools, which only the engine can.
+  The deployer (hub and engine admin) never leaves `.env`.
+- **Browser tape-out and listing (Create page).** Sent from the creator's own wallet; COIN-OP holds no key in that
+  path. Listing is permanent (above) and pays TapeOut's 0.08 OKB container fee. A cabinet a third party lists is not
+  added to this site's lobby automatically.
 
 ## 2. Checks performed
 - Unit tests (mocks): 44. Invariant suite: 8 invariants × 64 runs × 64 calls, plus a deterministic handler walk.
