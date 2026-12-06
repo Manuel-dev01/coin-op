@@ -50,3 +50,6 @@ designs/
 submission/
 brand/demo/out/
 brand/demo/capture/
+
+# local video edits
+/coin-op.mp4

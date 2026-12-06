@@ -1,4 +1,4 @@
-# COIN-OP compiler (`compiler/`, spike S3)
+# COIN-OP compiler (`compiler/`)
 
 Verilog → Yosys (YoWASP, in-process WebAssembly) → `$_NAND_`/`$_NOT_`/`$_DFF_P_` → TapeOut netlist bytes
 (docs/NETLIST.md) + IO map + gate/gas report.
@@ -6,7 +6,7 @@ Verilog → Yosys (YoWASP, in-process WebAssembly) → `$_NAND_`/`$_NOT_`/`$_DFF
 ```bash
 cd compiler
 npx tsx src/cli.ts build ../circuits/lib/score.v --top score [--clock clk] [--out score.json] [--json]
-pnpm test                      # vitest, 27 tests, 13.5-34 s measured: mapper unit tests + parity (25 RTL streams, 1000 model streams)
+pnpm test                      # vitest, 49 tests: mapper unit tests, parity (25 RTL streams, 1000 model streams), cabinets
 pnpm parity:full               # 1000 streams x 50 ticks per circuit vs the RTL reference -> reports/s3-parity.json
 pnpm export:fixtures           # contracts/test/fixtures/s3-*.json (rows cross-checked vs RTL + model first)
 cd ../contracts && forge test --fork-url https://rpc.xlayer.tech --match-contract S3ParityTest -vv
@@ -143,7 +143,7 @@ comments.
 | Check | Command | Result |
 |---|---|---|
 | A, full: netlist vs RTL vs model, 1000 streams × 50 ticks per circuit | `pnpm parity:full` | **0 mismatches** vs RTL and vs model, for each of counter, lfsr16 and score: 1000 streams, 50,000 ticks compared per circuit (seed 1; 21 s / 47 s / 104 s). Report: `compiler/reports/s3-parity.json` |
-| A, default: 25 RTL streams + 1000 model streams per circuit; also matches the hand-built S2 netlists on 1000 streams | `pnpm test` | 27/27 tests pass (2 files) |
+| A, default: 25 RTL streams + 1000 model streams per circuit; also matches the hand-built S2 netlists on 1000 streams | `pnpm test` | all pass (49 tests in 3 files on 2026-12-06; this check was 27 tests in 2 files when first written) |
 | Negative controls | `pnpm test` | output-0-stuck and latch-0-stuck mutants are caught by both goldens. Stuck-at-1 sweep over every NAND, 20 streams vs the model: counter 27/27, lfsr16 98/98, score 215/219 killed |
 | B: on-chain | `forge test --fork-url https://rpc.xlayer.tech --match-contract S3ParityTest -vv` | 3 tapeouts, `circuitInfo` and `netlist(id)` equal the compiled values, **600/600 step rows** (3 × 4 streams × 50 ticks) match `(newState, outputs)` |
 

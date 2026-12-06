@@ -184,7 +184,7 @@ supplied as an `eth_call` state override (this measurement predates the mainnet 
   that cost the attacker about 0.6 OKB per 600 fakes.
 - **Front-running.** A mempool bot can copy a challenge and take the bond. That is harmless to the outcome.
 - **No archive or reorg handling** beyond the one recheck before the deadline.
-- **Receipts are not signed** (SPEC §8 mentions signed receipts).
+- **Receipts are not signed.** Anyone can recompute one with `coinop verify`.
 
 ## 7. Findings for the contracts (not edited)
 1. **Possible per-transaction gas cap.** Every challenge is above 2²⁴ = 16,777,216 gas: CARRY ≈ 21.0M, BIT RAIN

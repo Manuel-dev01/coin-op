@@ -99,6 +99,6 @@ cd ../contracts && forge test --fork-url https://rpc.xlayer.tech
 - **CAB-1 state.** State is opaque LATCH bits, packed LSB-first, `ceil(nState/8)` bytes. Checkpoints hash the
   canonical bytes.
 - **Verification budget.** A chunk for one eth_call must stay under **50M gas** on the public RPC. A 400-gate cabinet
-  at about 2.4k gas per gate is about 1M gas per tick, so a chunk holds about 45 ticks. SPEC's 30-tick chunk fits
+  at about 2.4k gas per gate is about 1M gas per tick, so a chunk holds about 45 ticks. COIN-OP's 30-tick chunk fits
   with margin.
 - **Avoid REF in cabinet hot paths.** Measured cost: 533k gas for 47 flattened gates, more than 4× flat NAND.

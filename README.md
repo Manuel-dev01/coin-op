@@ -7,91 +7,135 @@
 </p>
 
 <p align="center">
-  <a href="https://1-2-441.tapekit.org/"><img alt="Play" src="https://img.shields.io/badge/play-1--2--441.tapekit.org-ffb547"></a>
-  <a href="docs/DEPLOYMENTS.md"><img alt="X Layer mainnet" src="https://img.shields.io/badge/X%20Layer-mainnet%20%C2%B7%20chain%20196-000000"></a>
-  <a href="#build-and-test"><img alt="Tests" src="https://img.shields.io/badge/tests-485%20passing-2ea44f"></a>
+  <a href="https://1-2-441.tapekit.org/"><img alt="Live on mainnet" src="https://img.shields.io/badge/live-1--2--441.tapekit.org-ffb547"></a>
+  <a href="docs/DEPLOYMENTS.md"><img alt="X Layer mainnet, chain 196" src="https://img.shields.io/badge/X%20Layer-mainnet%20%C2%B7%20chain%20196-000000"></a>
+  <a href="https://1-2-441.tapekit.org/"><img alt="DeWEB 1.2.441.tape" src="https://img.shields.io/badge/DeWEB-1.2.441.tape-6e56cf"></a>
+  <a href="#engineering-proof"><img alt="Tests" src="https://img.shields.io/badge/tests-490%20passing-2ea44f"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="https://x.com/coinop_tape"><img alt="X @coinop_tape" src="https://img.shields.io/badge/%F0%9D%95%8F-%40coinop__tape-000000"></a>
 </p>
 
 # COIN-OP
 
-**An arcade on X Layer where every game is a TapeOut circuit, and the chip itself checks every winning score before
-it pays.**
+**Every game in this arcade is a chip.** Each game's complete logic, from its rules and score to its lives and its
+8×8 screen, is a circuit of NAND gates and latches: compiled from Verilog, taped out with TapeOut on X Layer.
+**There is no game server and no trusted scoreboard:** before a prize leaves the cabinet's own ERC-6551 coin box, any
+score can be replayed gate by gate on chain with `processor.step()`.
 
-Each game's complete logic, from its rules and score to its lives and the 8×8 display, is a sequential circuit of
-NAND gates and latches, taped out on our own TapeOut processor:
-- Players play free in the browser on a bit-exact simulator of that circuit.
-- Players then enter sponsored tournaments.
-- Winning runs are re-executed on the chip with `step()`, and prizes are paid from each cabinet's own ERC-6551 coin box.
+<p align="center">
+  <a href="https://1-2-441.tapekit.org/"><b>▶ Play live on mainnet</b></a> ·
+  <a href="https://1-2-441.tapekit.org/#/proof"><b>Verify the chips on chain</b></a> ·
+  <a href="https://watchtower-production-4c9ee657.up.railway.app/"><b>Watchtower live status</b></a> ·
+  <a href="docs/README.md"><b>Architecture docs</b></a>
+</p>
 
-Built for **X Layer TapeOut Accelerate** (Oct 16 – Dec 7 2026). Live on mainnet: https://1-2-441.tapekit.org/
-(on-chain name `1.2.441.tape`). The site is in English and Chinese and works in the OKX Wallet in-app browser.
+### 60-second walkthrough (no code, no wallet)
+1. **Play.** Open https://1-2-441.tapekit.org/ and play BIT RAIN (← → to catch data bits, dodge glitch pairs). The
+   browser runs a simulator that is bit-exact with the chip. Scroll the home page to look inside the machine: the
+   screen is the chip's output pins, and your presses are its inputs.
+2. **Verify.** Open [Proof](https://1-2-441.tapekit.org/#/proof), pick BIT RAIN #4 and press *Run verification*. Your
+   browser downloads the netlist from the processor, rebuilds all 519 cells, runs random `step()` calls locally and
+   on chain, and shows **MATCH** (about 20 s on the public RPC).
+3. **Follow the money.** Open [Tournaments](https://1-2-441.tapekit.org/#/tournaments): each prize pool sits in the
+   cabinet's own coin box, an ERC-6551 container whose USDT0 balance you can check in any X Layer explorer.
+4. **Watch the referee.** The [watchtower status page](https://watchtower-production-4c9ee657.up.railway.app/)
+   re-runs every revealed claim, 24/7. A fake gets challenged, and the chip re-runs the disputed ticks on chain.
+
+Built for **X Layer TapeOut Accelerate** (Oct 16 – Dec 7 2026). The site is in English and Chinese and works in the
+OKX Wallet in-app browser.
 
 ## Contents
 - [Why](#why)
-- [How a tournament works](#how-a-tournament-works)
-- [Try it](#try-it)
+- [Architecture](#architecture)
+- [How COIN-OP uses TapeOut](#how-coin-op-uses-tapeout)
+- [Engineering proof](#engineering-proof)
 - [Reproduce it](#reproduce-it)
 - [On mainnet](#on-mainnet)
-- [How COIN-OP uses TapeOut](#how-coin-op-uses-tapeout)
-- [Business model](#business-model)
+- [Business model and creators](#business-model-and-creators)
 - [Repository](#repository)
-- [Build and test](#build-and-test)
-- [Documentation](#documentation)
 - [Built during the event](#built-during-the-event)
-- [Risks](#risks)
+- [Risks and security](#risks-and-security)
 - [License](#license)
 
 ## Why
-Online prize games run on trust:
-- clients get modded and scores get faked;
-- a server decides who wins;
-- prizes sometimes never arrive.
+Online prize games run on trust: clients get modded, scores get faked, a server decides who wins, and prizes
+sometimes never arrive.
 
 COIN-OP removes the game server. A game is a chip on X Layer, and a score is a seed plus the buttons pressed each
-tick, so anyone can replay it on that chip. A fake score can be struck out on-chain by anyone. The prize money sits
+tick, so anyone can replay it on that chip. A fake score can be struck out on chain by anyone. The prize money sits
 in the cabinet's own container, and only the engine contract can move it, to verified results.
 
-## How a tournament works
+## Architecture
+```mermaid
+flowchart LR
+  subgraph BUILD["Build time"]
+    V["Verilog cabinet<br/>circuits/*.v"] --> C["Compiler<br/>Yosys/ABC as WebAssembly<br/>+ TapeOut cell mapper"]
+    C --> N["Netlist bytes<br/>NAND + LATCH cells"]
+    N -->|"tapeout()"| P["COIN-OP processor, CPU #441<br/>circuits are ERC-721<br/>#3 CARRY · #4 BIT RAIN"]
+  end
+  subgraph PLAY["Play and settle"]
+    S["Browser simulator<br/>bit-exact with step()"] -->|"commit: hash + bond"| H["TournamentHub<br/>commit–reveal"]
+    H -->|"reveal: seed + inputs"| W["Watchtower, 24/7<br/>re-runs every claim"]
+    W -->|"challenge a fake"| R["ReplayVerifier<br/>processor.step() on one 30-tick chunk"]
+    R -->|"WrongScore: claim struck out"| H
+    H -->|"finalize: prize legs"| E["CabinetEngine"]
+    E -->|"pays from"| B["Coin box<br/>ERC-6551 container"]
+    B -->|"USDT0"| WIN["Winners"]
+    E -.->|"TapeSend receipt"| WIN
+  end
+  P -. "netlist" .-> S
+  P -. "step()" .-> R
+  D["DeWEB · 1.2.441.tape<br/>the site, stored on X Layer"] -.-> S
 ```
- play (browser, bit-exact)  →  commit (hidden hash + small bond)  →  close
-   →  reveal (seed + inputs)  →  30-min challenge window  →  finalize  →  pay from the coin box
-                                         │
-                       watchtower re-runs every claim, 24/7;
-                       a dispute re-executes a 30-tick chunk with processor.step()
-```
-- **Commit–reveal:** scores stay hidden until entries close, so nobody can copy or extend a run.
-- **Challenge:** anyone can dispute a revealed claim. `ReplayVerifier` re-executes the disputed chunk gate by gate
-  on the processor. A fake claim is struck out, and its bond goes to the challenger.
-- **Payout:** `TournamentHub` schedules the prize legs, and `CabinetEngine` pays them out of the cabinet's container.
 
-## Try it
-1. Open https://1-2-441.tapekit.org/ and play one of the two games (free play needs no wallet):
-   - **BIT RAIN:** use ← → to catch data bits and dodge glitch pairs.
-   - **CARRY:** press A when the pulse reaches the gate.
-2. Open a tournament, connect a wallet on X Layer, and commit your best run. Entry is free. You post a 0.001 OKB
-   bond, which is credited back after finalize if your claim stands.
-3. After entries close, reveal your run, either in the same browser or from your backup file.
-4. After the challenge window, the top scores are paid in USDT0.
+**How a tournament runs**
+1. **Play** free in the browser. The simulator is bit-exact with the chip, so a run that scores here scores on chain.
+2. **Commit** a hash of the run with a small bond (0.001 OKB). Scores stay hidden until entries close, so nobody can
+   copy or extend a run.
+3. **Reveal** the seed and inputs after the close. The watchtower re-runs every claim.
+4. **Challenge.** For 30 minutes, anyone can dispute a claim. `ReplayVerifier` re-runs the disputed 30-tick chunk
+   gate by gate with the processor's own `step()`. A fake is struck out and its bond goes to the challenger.
+5. **Finalize.** `TournamentHub` ranks the surviving claims, and `CabinetEngine` pays the prizes in one batch from the
+   cabinet's coin box. Unawarded prizes go back to the sponsor. The relay sends each winner a TapeSend receipt.
 
-Other pages:
-- **Proof** (`#/proof`): check a circuit live against the chain.
-- **Sponsor** (`#/sponsor`): fund a tournament from your wallet.
-- **Create** (`#/create`): check a cabinet file, play it, tape it out and list it from your wallet.
-- **Ghost challenges:** send a friend your run over TapeSend to race against.
+## How COIN-OP uses TapeOut
+| TapeOut primitive | What we built on it | Docs |
+|---|---|---|
+| **Processor + transistors** (`createCPU`, `mint`) | Our own processor, CPU #441 (`0xf51f…DC2E`), with its own NAND and LATCH transistors (ERC-1155) | [DEPLOYMENTS](docs/DEPLOYMENTS.md) |
+| **Tape-out → circuit NFTs** (ERC-721) | Two original cabinets on our **CAB-1** I/O standard: **BIT RAIN** #4 (449 NAND + 70 LATCH = 519 cells) and **CARRY** #3 (250 NAND + 27 LATCH = 277 cells) | [CAB1](docs/CAB1.md), [CABINETS](docs/CABINETS.md) |
+| **`step()` / `eval()`** | `ReplayVerifier` re-runs a disputed chunk on chain. A TypeScript simulator (`sim/`) is bit-exact with `step()`, and the Proof page checks it live against the chain | [CONTRACTS](docs/CONTRACTS.md), [NETLIST](docs/NETLIST.md) |
+| **Containers** (ERC-6551) | `CabinetEngine` holds each cabinet NFT and opens one coin box per cabinet. A tournament can pay only verified results, and only from its own pool | [CONTRACTS](docs/CONTRACTS.md), [S4](docs/S4.md) |
+| **DeWEB** (SiteRegistry, DomainBinding) + **TapeKit** | The whole EN/中文 site is stored on X Layer and served at `1.2.441.tape` | [DEPLOY](docs/DEPLOY.md) |
+| **TapeSend** (DeWebHub) | Ghost challenges (the `ChallengeRelay` request board plus a relay) and payout receipts, sent from the lobby container and read by the site's inbox | [TAPESEND](docs/TAPESEND.md) |
+| **Verilog → cells** | `compiler/`: Yosys/ABC as WebAssembly plus our cell mapper. It rebuilds circuits #3 and #4 byte for byte, and powers browser tape-out for creators (`#/create`) | [COMPILER](docs/COMPILER.md) |
+
+## Engineering proof
+Every suite below passed on 2026-12-06:
+
+| Suite | Command | Tests |
+|---|---|---|
+| web (site logic, sponsor and creator flows) | `pnpm test` | 224 |
+| watchtower (verifier, keeper, relay) | `pnpm test` | 119 |
+| compiler (mapper, RTL and model parity, cabinets) | `pnpm test` | 49 |
+| sim (netlist decoder, evaluator) | `pnpm test` | 28 |
+| contracts, unit and invariant | `forge test --no-match-path "test/fork/*"` in `contracts/` | 65 |
+| contracts, mainnet fork: the full loop | `forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol` | 5 |
+| **Total** | | **490** |
+
+The tests that matter most for trust are also one-command checks against mainnet:
+- [`rebuild-onchain.ts`](compiler/scripts/rebuild-onchain.ts): our Verilog compiles to the exact netlist bytes on chain.
+- [`verify-cabinets.ts`](sim/scripts/verify-cabinets.ts): the simulator matches `processor.step()` bit for bit.
+- [`CoinOpFlow.t.sol`](contracts/test/fork/CoinOpFlow.t.sol): a fake score is struck out and the winners are paid from
+  the coin box.
 
 ## Reproduce it
 Every claim in this README can be checked from a fresh clone:
 - Steps 1–4 and 6 only read from X Layer mainnet. They need no key, no wallet and no funds, and they send nothing.
 - Step 5 runs on a local fork.
 
-**Requirements:**
-- Node 20+.
-- pnpm: `corepack enable` installs the pinned version.
-- [Foundry](https://book.getfoundry.sh/getting-started/installation), for step 5 only.
-
-Yosys ships inside the npm dependencies as WebAssembly, so there is nothing else to install.
+**Requirements:** Node 20+, pnpm (`corepack enable` installs the pinned version) and, for step 5 only,
+[Foundry](https://book.getfoundry.sh/getting-started/installation). Yosys ships inside the npm dependencies as
+WebAssembly, so there is nothing else to install.
 ```bash
 git clone --recursive https://github.com/Manuel-dev01/coin-op && cd coin-op
 corepack enable && pnpm install          # about a minute
@@ -104,7 +148,7 @@ pnpm -C compiler exec tsx scripts/rebuild-onchain.ts
 # bitrain/bitrain.v -> circuit #4: built 3423 B 0x0144… · chain 3423 B 0x0144… · MATCH
 ```
 
-**2. The browser simulator is bit-exact with the chip** (about a minute). This step runs recorded rows and a 60-tick
+**2. The browser simulator is bit-exact with the chip** (about a minute). This runs recorded rows and a 60-tick
 chained game through `processor.step()` on mainnet and through the simulator, and compares every bit.
 ```bash
 pnpm -C sim exec tsx scripts/verify-cabinets.ts
@@ -128,20 +172,15 @@ pnpm -C web exec tsx scripts/metrics.ts
 ```bash
 cd contracts && forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol -vv
 ```
-`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` runs the whole loop on a fork, against the real TapeOut contracts (factory, transistors, containers) and the
-COIN-OP contracts, with a test cabinet taped out on a fresh processor:
+`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` runs the whole loop on a fork, against the real TapeOut
+contracts (factory, transistors, containers) and the COIN-OP contracts, with a test cabinet taped out on a fresh
+processor:
 1. A sponsor funds a 100 USDT0 pool into the coin box.
 2. Two players commit and reveal honest runs. A third reveals a fabricated high score, which leads the leaderboard.
 3. A challenge against an honest chunk fails. The watchtower's challenge re-runs the fake's final chunk with `step()`.
    The verdict is `WrongScore`: the claim is struck out, and its bond goes to the watchtower.
-4. After the challenge window, `finalize` pays out of the container:
-   - 1st place gets 50 USDT0 and 2nd place gets 25. The fake gets nothing.
-   - The creator split (10) and the platform split (5) are paid.
-   - The unfilled 3rd prize goes back to the sponsor.
-
-   The coin box ends at 0.
-
-The other tests in the suite check simulator parity on the real chip and print measured gas.
+4. After the challenge window, `finalize` pays out of the container: 1st place 50 USDT0, 2nd place 25, the creator
+   split 10 and the platform split 5. The unfilled 3rd prize goes back to the sponsor, and the coin box ends at 0.
 
 **6. Run the arcade locally**
 ```bash
@@ -169,24 +208,17 @@ X Layer, chain 196. Every transaction, with block and gas, is listed in [docs/DE
 | Coin box, cabinet 2 (CARRY) | `0xD3e0ff8C59C13Bc9dEe7192eDD499e064D6134BD` |
 | Lobby container (hosts the site; sends TapeSend messages) | `0x996907b94e58d33C469Fc6ac572C0a212D06b507` |
 
-## How COIN-OP uses TapeOut
-| TapeOut piece | Used for |
-|---|---|
-| **Processor + transistors** (`createCPU`, `mint`, `tapeout`) | our own CPU; every game is a circuit NFT on it |
-| **`step()` / `eval()`** | verification: the chip re-runs disputed play |
-| **Containers (ERC-6551)** | one coin box per cabinet, holding its prize pools |
-| **DeWEB** (SiteRegistry, DomainBinding) | the whole site is stored on X Layer and served at `1.2.441.tape` |
-| **TapeSend** | ghost challenges between players; the watchtower sends a payout receipt after settlement |
-| **Verilog → Yosys/ABC → cells** | our compiler from RTL to TapeOut netlists ([docs/COMPILER.md](docs/COMPILER.md)) |
-
-## Business model
-- **Sponsored tournaments.** Brands, projects and communities fund prize pools in USDT0. A sponsor gets a tournament
-  on a cabinet and a report of what the chain says happened. Season 0 is funded by the COIN-OP team.
-- **Fees.** The hub carries a platform fee and a creator fee for each tournament (`platformBps`, `creatorBps`).
-  Season 0 sets both to 0. The fork test in [step 5](#reproduce-it) pays both splits.
-- **Creators.** Creators tape out and list their own cabinets, and the creator fee on tournaments run on their
-  cabinet pays them.
-- **Next:** paid-entry skill pools (disabled in v0: `PaidPoolsNotInV0`), more cabinets and a creator studio.
+## Business model and creators
+- **Sponsored tournaments.** Brands, projects and communities fund prize pools in USDT0, from their own wallet on the
+  [Sponsor](https://1-2-441.tapekit.org/#/sponsor) page. A sponsor gets a tournament on a cabinet and a record of what
+  the chain says happened. Season 0 is funded by the COIN-OP team.
+- **Fees.** Each tournament carries a platform fee and a creator fee (`platformBps`, `creatorBps`). Season 0 sets
+  both to 0. The fork test in [step 5](#reproduce-it) pays both splits.
+- **Creators.** Anyone can check a cabinet file against CAB-1, play it, tape it out and list it from their own wallet
+  on the [Create](https://1-2-441.tapekit.org/#/create) page. The creator fee on every tournament run on their cabinet
+  pays them.
+- **Next:** Season 1 with ecosystem sponsors and fees switched on, more cabinets, and paid-entry skill pools where
+  allowed (disabled in v0 by contract: `PaidPoolsNotInV0`).
 
 ## Repository
 | Path | What |
@@ -199,46 +231,22 @@ X Layer, chain 196. Every transaction, with block and gas, is listed in [docs/DE
 | [watchtower/](watchtower/) | `coinop` CLI (verify, challenge, finalize, settle) and the TapeSend relay |
 | [scripts/](scripts/) | DeWEB publishing and gas measurement |
 | [deployments/](deployments/) | raw transaction logs (site publish) |
-| [brand/](brand/) | profile assets, launch reel and thread cards (rebuilt by [brand/reel](brand/reel)) |
-| [docs/](docs/) | technical documentation ([index](docs/README.md)) |
-
-## Build and test
-Last run on 2026-12-06 from a fresh clone of this repository. Everything passed:
-
-| Suite | Command | Tests |
-|---|---|---|
-| web, watchtower, compiler, sim | `pnpm test` (about 2.5 min) | 224 + 119 + 49 + 28 |
-| contracts, unit and invariant | `forge test --no-match-path "test/fork/*"` in `contracts/` (about 5 min) | 65 |
-| contracts, mainnet fork (full loop) | `forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol` | 5 |
+| [brand/](brand/) | profile assets, launch reel, thread cards and the demo video sources |
+| [docs/](docs/) | technical documentation, with a one-minute reading path ([index](docs/README.md)) |
 
 **Hosting.** The site needs no server, because it lives on DeWEB. The watchtower and the TapeSend relay run on
-Railway ([docs/WATCHTOWER.md](docs/WATCHTOWER.md#hosting)), and their status page is
-https://watchtower-production-4c9ee657.up.railway.app/.
-
-## Documentation
-| Doc | What it covers |
-|---|---|
-| [CAB1.md](docs/CAB1.md) | the CAB-1 cabinet I/O standard every game follows |
-| [CABINETS.md](docs/CABINETS.md) | CARRY and BIT RAIN: rules, gate counts, how the numbers were measured |
-| [NETLIST.md](docs/NETLIST.md) | TapeOut netlist format and evaluation semantics, and simulator parity evidence |
-| [COMPILER.md](docs/COMPILER.md) | the Verilog → netlist compiler and its parity checks |
-| [CONTRACTS.md](docs/CONTRACTS.md) | contract design, storage, invariants and gas |
-| [WATCHTOWER.md](docs/WATCHTOWER.md) | the verifier and keeper, failure modes, hosting |
-| [TAPESEND.md](docs/TAPESEND.md) | ghost challenges and payout receipts over TapeSend |
-| [SECURITY.md](docs/SECURITY.md) | trust model, risks, Slither triage, pre-launch review |
-| [DEPLOYMENTS.md](docs/DEPLOYMENTS.md) | every mainnet address and transaction |
-| [DEPLOY.md](docs/DEPLOY.md) | the deployment and DeWEB publishing runbook |
-| [RESEARCH.md](docs/RESEARCH.md) · [S4.md](docs/S4.md) | X Layer and TapeOut facts checked on chain, and container/DeWEB/TapeSend fork tests |
+Railway ([docs/WATCHTOWER.md](docs/WATCHTOWER.md#hosting)).
 
 ## Built during the event
 Everything in this repository was written during the hackathon:
 - The first commit is from 2026-11-16: the scaffold, then the netlist decoder and the simulator.
 - The processor and circuits were taped out on mainnet from 2026-11-22.
+- The site went live on DeWEB on 2026-11-29.
 - The contracts went live on 2026-12-05, and Season 0 began on 2026-12-06.
 
 The full history is in git.
 
-## Risks
+## Risks and security
 **The COIN-OP contracts and the TapeOut integrations are unaudited.** Tests, simulator parity and our own pre-launch
 review (2026-12-05) are not a security audit, so prize pools are kept small.
 - **Upgradeable infrastructure.** The owners of the upstream factory, container, site and messaging contracts can
@@ -251,8 +259,10 @@ review (2026-12-05) are not a security audit, so prize pools are kept small.
   players. Players already in still compete, and no funds are lost.
 - **Sponsoring is open.** The watchtower guards tournaments whose player bond covers a challenge's gas (0.001 OKB,
   which is the bond the Sponsor page uses).
+- **Single-key admin.** The contracts' admin is one wallet today. It cannot move pools, claims, bonds or cabinets;
+  moving it to a multisig is planned.
 
-Details are in [docs/SECURITY.md](docs/SECURITY.md).
+The trust model, Slither triage and pre-launch checklist are in [docs/SECURITY.md](docs/SECURITY.md).
 
 ## License
 [MIT](LICENSE)

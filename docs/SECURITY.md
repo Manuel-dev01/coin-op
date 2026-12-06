@@ -15,7 +15,7 @@ Scope: `contracts/src/Cab1.sol`, `ReplayVerifier.sol`, `CabinetEngine.sol`, `Tou
   DomainBinding, the TapeSend hub and the factory are owner-upgradeable too. Our contracts cannot defend against an
   upgrade of the container code. **Keep pools small.**
 - **The processor is trusted to compute `step()` correctly.** Cabinets must be on a genuine TapeOut CPU
-  (`factory.isCPU`). A processor itself is frozen once created (PLAN §5.10), but the factory is upgradeable.
+  (`factory.isCPU`). A processor itself is frozen once created, but the factory is upgradeable.
 - **Optimistic settlement needs a live challenger.** A fabricated claim that nobody challenges within
   `challengeDeadline` is paid. The watchtower is that challenger; anyone can also challenge permissionlessly with the
   public `ReplayVerifier` and the replay in the `Claimed` event.
@@ -57,7 +57,7 @@ Scope: `contracts/src/Cab1.sol`, `ReplayVerifier.sol`, `CabinetEngine.sol`, `Tou
   always rejects the transfer: it stays in the container, scheduled, and never reaches anyone else.
 - **Listing is permanent.** The engine can never transfer a cabinet NFT, because whoever holds the NFT controls the
   coin box. Fixing an engine bug would therefore mean a new engine and new cabinets.
-- **Admin.** One EOA (multisig recommended) can:
+- **Admin.** One EOA (the deployer today; a multisig is planned) can:
   - pause new tournaments;
   - queue platform-address and token-allowlist changes, which wait 24 h and affect only new tournaments;
   - send TapeSend messages, set the DeWEB operator and bind the site;
@@ -117,10 +117,12 @@ python -m slither . --filter-paths "lib/|test/|script/" --exclude-dependencies
 | R14 | naming-convention | `EXEC_FEE`, `BATCH_FEE`, `MAX_PAYLOAD` in the protocol interfaces | Protocol ABI names; they must match |
 | R15 | unindexed-event-address | `PlatformQueued`, `PlatformSet` | **Fixed:** the address is now indexed |
 
-## 4. Before any contract holds real funds
-1. Re-run Slither and the full test suite on the exact commit being deployed.
-2. Use a multisig as `admin`.
-3. Fund the engine float with 0.01–0.05 OKB.
-4. Cap Season 0 pools (e.g. ≤ 100 USDT0 per tournament).
-5. Run the watchtower before the first claim is possible.
-6. Get user approval for each first-of-kind mainnet transaction.
+## 4. Pre-launch checklist (before the contracts held real funds)
+| # | Check | Status |
+|---|---|---|
+| 1 | Re-run Slither and the full test suite on the exact commit being deployed | **Done** 2026-12-05 on `dd4db4e`: Foundry 65 passed, the mainnet-fork suite passed against current mainnet, and Slither's results matched the triage above |
+| 2 | Use a multisig as `admin` | **Not yet.** The admin of both contracts is the deployer EOA. It cannot move pools, claims, bonds or cabinet NFTs (§1); moving the role to a multisig with `transferAdmin` is planned |
+| 3 | Fund the engine float with 0.01–0.05 OKB | **Done:** 0.02 OKB ([DEPLOYMENTS.md](DEPLOYMENTS.md)) |
+| 4 | Cap Season 0 pools | **Done:** 24.661289 USDT0 per tournament; the deploy script refuses pools above 100 USDT0 |
+| 5 | Run the watchtower before the first claim is possible | **Done:** hosted since 2026-12-06 ([WATCHTOWER.md](WATCHTOWER.md#hosting)) |
+| 6 | Review each first-of-kind mainnet transaction before it is sent | **Done:** each stage of `script/CoinOp.s.sol` is simulated, read and then broadcast on its own ([DEPLOY.md](DEPLOY.md)) |

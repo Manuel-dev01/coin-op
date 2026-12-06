@@ -38,7 +38,7 @@ Every bit position is a constant in `Cab1`, so a pin or timing change is a one-f
     Tick 1 is the low nibble of byte 0.
   - A claim states `nTicks`, the round length: the first gameplay tick whose outputs show OVER = 1, or `maxTicks`.
     The score is SCORE in tick nTicks's outputs.
-- **Seed.** `seed = uint16(uint256(keccak256(abi.encode(tournamentSeed, cabinetId))))` (SPEC §4).
+- **Seed.** `seed = uint16(uint256(keccak256(abi.encode(tournamentSeed, cabinetId))))`.
   `tournamentSeed = keccak256(abi.encode(blockhash(block.number − 1), tid))`, fixed by `open`, or by the first
   `enter` at or after `start`. With the per-tournament option `perPlayerSeed`, the player's address is a third
   `abi.encode` argument (§5.4).
@@ -252,24 +252,22 @@ scripts/mock-cab1-tap.ts`). It is labelled MOCK/TEST and is not a launch cabinet
 Parity is checked two ways on the fixture scenarios: TS sim == MockProcessor (`VerifierTest.test_parity_*`), and
 TS sim == the real processor (`CoinOpFlowTest.test_fork_simParity`).
 
-## 9. Mainnet deployment (needs user approval for every first-of-kind tx)
-Script: `script/DeployCoinOp.s.sol`. It never reads a key; the signer comes from the CLI. Dry run:
-`ADMIN=… PLATFORM=… forge script script/DeployCoinOp.s.sol --fork-url https://rpc.xlayer.tech --sender <deployer>`.
+## 9. Mainnet deployment
+Deployed on 2026-12-05 with the staged script `script/CoinOp.s.sol` (one stage per kind of transaction; the runbook
+is [DEPLOY.md](DEPLOY.md)). Every address and transaction is in [DEPLOYMENTS.md](DEPLOYMENTS.md). Measured and
+protocol costs:
 
-| # | First-of-kind transaction | Cost | Approval needed because |
-|---|---|---|---|
-| 1 | Deploy `ReplayVerifier`, `CabinetEngine`, `TournamentHub`, then `engine.setHub(hub)` (4 txs) | ≈ 11.3M gas ≈ 0.00023 OKB (simulated) | new kind |
-| 2 | Fund the engine float: send OKB to `CabinetEngine` (e.g. 0.02 OKB covers 6 batch settlements) | the OKB sent | new kind |
-| 3 | Creator: `processor.safeTransferFrom(creator, engine, cabinetId)` | gas only, ~0.1M | new kind |
-| 4 | `engine.listCabinet{value: 0.08 OKB}(processor, cabinetId, meta)` per cabinet | **0.08 OKB** + ~1.6M gas | > 0.05 OKB |
-| 5 | Sponsor: `USDT0.approve(hub, pool)` + `hub.createTournament(...)` | **the USDT0 pool** + ~0.4M gas | any USDT0 |
-| 6 | First `finalize`: pays the legs from the container | **BATCH_FEE 0.0033 OKB** (from the float) + ~0.9M gas | new kind |
-| 7 | (watchtower) first `challenge` | ~10–36M gas ≈ 0.0002–0.0007 OKB | new kind |
-| 8 | (optional) `hub.queueToken(address(0), true)`, then `applyToken` after 24 h, for OKB pools | gas only | new kind |
-| 9 | (optional) `engine.setSiteOperator`, `engine.bindSite`, `engine.sendMessage` | gas only (`monthlyFee` = 0 today; re-read before sending) | new kind |
+| Transaction | Cost |
+|---|---|
+| Deploy `ReplayVerifier`, `CabinetEngine`, `TournamentHub`, then `engine.setHub(hub)` | ≈ 9.2M gas in total (gas per tx in DEPLOYMENTS.md) |
+| Engine float: OKB sent to `CabinetEngine` (0.02 OKB covers 6 batch settlements) | the OKB sent |
+| Creator: `processor.safeTransferFrom(creator, engine, cabinetId)` | ≈ 0.1M gas |
+| `engine.listCabinet{value: 0.08 OKB}(processor, cabinetId, meta)` per cabinet | **0.08 OKB** container fee + ≈ 1.1–1.7M gas |
+| Sponsor: `USDT0.approve(hub, pool)` + `hub.createTournament(...)` | the USDT0 pool + ≈ 0.4M gas |
+| `finalize`: pays the legs from the container | **BATCH_FEE 0.0033 OKB** (from the float) + ≈ 0.9M gas (fork) |
+| Watchtower `challenge` | ≈ 10–36M gas ≈ 0.0002–0.0007 OKB (fork; the full-loop test measured 9.8M) |
+| (optional) `hub.queueToken(address(0), true)`, then `applyToken` after 24 h, for OKB pools | gas only |
+| (optional) `engine.setSiteOperator`, `engine.bindSite`, `engine.sendMessage` | gas only (`monthlyFee` = 0 today) |
 
-Minimum to run one sponsored tournament on two cabinets:
-- **OKB:** about 0.16 OKB (2 × 0.08 open FEE) + 0.0033 per finalize + the float + ~0.001 gas.
-- **USDT0:** the pool, which stays in the container until settlement.
-- **Not included:** tape-out costs (circuits agent: BEM for transistors plus 0.0013 OKB TAPEOUT_FEE per cabinet).
-- **Admin:** use a multisig as `ADMIN`. The script runs `setHub` itself only when the signer is `ADMIN`.
+The admin of both contracts is the deployer EOA today; moving it to a multisig is planned
+([SECURITY.md §4](SECURITY.md#4-pre-launch-checklist-before-the-contracts-held-real-funds)).

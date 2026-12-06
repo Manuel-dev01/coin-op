@@ -66,7 +66,7 @@ From the first versions (CARRY 332 NAND, BIT RAIN 563 NAND). Pin layout and Moor
 - Speeds: 3 (were 4), ramping at scores 2 and 8.
 - Score register: 6 bits (was 8). Start: position 15 (was 12).
 
-**Difference from SPEC §5 (both versions):** SPEC says the *target* moves. Here the gate is fixed and the *pulse* is
+**Difference from the original design (both versions):** the first design moved the *target*. Here the gate is fixed and the *pulse* is
 moved by the LFSR, and the LFSR picks the distance to the target either way. Measured on the first version, a moving target
 cost 56 more NAND and 4 more LATCH (388/32 against 332/28), because it needs a second 4→16 decoder and a comparator.
 

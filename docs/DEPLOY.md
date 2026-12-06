@@ -92,7 +92,7 @@ Sources: TapeKit commit 37c617e; the live gateway files fetched on 2026-11-24 fr
 `rpcUrls`); and headless Chrome against that live X Layer site. Nothing below was tested in the OKX Wallet browser.
 
 ### A.1 Our URLs
-- **Processor numbers are 0-based.** SPEC §1 and `identity.js` use `factory.cpuAt(number)` directly and reject
+- **Processor numbers are 0-based.** TapeKit's `identity.js` uses `factory.cpuAt(number)` directly and reject
   `number >= cpuCount()`. On chain: `cpuAt(0)` is the first processor, `cpuAt(441)` is ours, `cpuCount()` = 449.
   So our number is **441**. #IDs start at 1.
 - On-chain name `<id>.2.441.tape`; gateway `https://<id>-2-441.tapekit.org/`. Circuit 1 is `1.2.441.tape` =
@@ -186,7 +186,7 @@ send() { sig=$1; shift; KEY_FROM_ENV=true APPROVED=${sig%%(*} forge script scrip
            --rpc-url $XLAYER_RPC --sender $DEPLOYER --broadcast --slow; }
 ```
 `KEY_FROM_ENV=true` uses `DEPLOYER_PK`, which must be in the environment; it is never printed. (Alternative: `--account <keystore>`
-without `KEY_FROM_ENV`.) **Each step: `run …` → read the printed transactions → user approves → `send …` → post-check.**
+without `KEY_FROM_ENV`.) **Each step: `run …` → read the printed transactions → the team approves → `send …` → post-check.**
 The rehearsal signs with impersonated accounts; the key path (`KEY_FROM_ENV`, `DEWEB_PUBLISHER_PK`) was tested on the fork with anvil's public dev keys only.
 
 | # | Stage | Command (after `run` / `send`) | First of its kind? | Post-check |
@@ -204,7 +204,7 @@ The rehearsal signs with impersonated accounts; the key path (`KEY_FROM_ENV`, `D
 | 8 | Cabinet pages (optional): operator, publish, bind | `run "siteOperator(uint256,address,uint256)" 3 <publisher> 86400`, publish, `run "bindCabinet(uint256,uint256)" 3 120` | **yes** (3 kinds) | `--verify` |
 | 9 | Sponsor: approve exactly the pool | tournament env + `run "approvePool()"` | **yes, USDT0** | allowance = pool |
 | 10 | Create the tournament **(cannot be cancelled)** | tournament env + `TID=<next> run "createTournament()"` | **yes, moves the pool** | pool is in the coin box; `check()` |
-| 11 | Watchtower running before the first reveal | docs/WATCHTOWER.md (other agent) | first `challenge`: **yes** | receipts |
+| 11 | Watchtower running before the first reveal | [WATCHTOWER.md](WATCHTOWER.md) | first `challenge`: **yes** | receipts |
 | 12 | Finalize, from 6 h 30 min after `END` | `run "finalize(uint256)" <tid>` | **yes** (BATCH_FEE 0.0033 OKB from the float) | every leg paid, coin box empty |
 
 After every broadcast run `SAVE_REAL=true forge script script/CoinOp.s.sol --sig "check()" --rpc-url $XLAYER_RPC`. It sends
