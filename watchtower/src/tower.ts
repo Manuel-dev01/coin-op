@@ -24,6 +24,13 @@ export type TowerOptions = {
   estimateGas?: boolean; minBalanceWei?: bigint; judge?: Judge;
   /** withdraw won bonds (hub credit) back to the wallet once they reach this much; 0n turns it off. Default 0.002 OKB. */
   withdrawMinWei?: bigint;
+  /**
+   * Guard policy for open sponsoring: also guard any tournament whose bond is at least this much (a won bond then covers
+   * the gas of a challenge), even if it is not in `tids`. Unset = only `tids` (or everything when `tids` is empty).
+   */
+  guardMinBondWei?: bigint;
+  /** alert when the engine's fee float drops below this (payouts wait for a top-up). Default 0.01 OKB; 0n turns it off. */
+  minFloatWei?: bigint;
 };
 
 type Work = { id: bigint; tid: bigint; claim: Claim; receipt: Receipt; sim?: Simulated; done: boolean };
@@ -107,11 +114,22 @@ export class Tower {
 
   /** true when limited to a tournament allowlist (--tids): --cabinets alone does not stop decoy tournaments on our cabinets. */
   get filtered(): boolean {
-    return !!this.o.tids?.length;
+    return !!this.o.tids?.length || this.o.guardMinBondWei !== undefined;
   }
 
-  private selected(tid: bigint, t: Tournament): boolean {
-    if (this.o.tids?.length && !this.o.tids.includes(tid)) return false;
+  /** Listed in `tids`, or (with a guard policy) not excluded before its bond is known. */
+  private listed(tid: bigint): boolean {
+    return !this.o.tids?.length || this.o.tids.includes(tid) || this.o.guardMinBondWei !== undefined;
+  }
+
+  /** Whether this watchtower guards (and keeps) the tournament. Decoys with a bond below the policy are left alone. */
+  selected(tid: bigint, t: Tournament): boolean {
+    const explicit = !!this.o.tids?.includes(tid);
+    if (!explicit) {
+      if (this.o.guardMinBondWei !== undefined) {
+        if (t.bond < this.o.guardMinBondWei) return false;
+      } else if (this.o.tids?.length) return false;
+    }
     return !this.o.cabinets?.length || this.o.cabinets.includes(t.cabinetId);
   }
 
@@ -124,7 +142,7 @@ export class Tower {
     for (let tid = 1n; tid <= n; tid++) {
       const known = this.tids.get(tid);
       if (known?.closed) continue;
-      if (this.o.tids?.length && !this.o.tids.includes(tid)) continue;
+      if (!this.listed(tid)) continue;
       const good = await this.guard(`tournament:${tid}`, async () => {
         // Before its end a tournament has no claims and nothing can change that matters here.
         if (known && now <= known.t.end) return;
@@ -348,6 +366,11 @@ export class Tower {
     this.balance = await this.o.sender.balance();
     const min = this.o.minBalanceWei ?? 10_000_000_000_000_000n;
     if (this.balance < min) this.log.alert("critical", "balance", `wallet ${this.o.sender.address} holds ${this.balance} wei, less than ${min}: challenges may fail`);
+    const minFloat = this.o.minFloatWei ?? 10_000_000_000_000_000n;
+    if (minFloat > 0n) {
+      const f = await this.o.chain.engineFloat();
+      if (f < minFloat) this.log.alert("warn", "float", `the engine fee float holds ${f} wei, less than ${minFloat}: payouts wait until it is topped up`);
+    }
   }
 
   // ------------------------------------------------------------------ keeper

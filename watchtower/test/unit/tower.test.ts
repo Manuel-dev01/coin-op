@@ -375,3 +375,36 @@ describe("status server", () => {
     expect(page(snap as never)).not.toContain("<script>");
   });
 });
+
+describe("guard policy for open sponsoring", () => {
+  const OKB = 10n ** 18n;
+  const t = (bond: bigint, cabinetId = 1n) => ({ ...new FakeChain(CHIPS[0]!).t, bond, cabinetId });
+
+  it("guards only the listed tournaments when no bond policy is set", () => {
+    const w = tower(new FakeChain(CHIPS[0]!), { tids: [1n, 2n] });
+    expect(w.selected(1n, t(0n))).toBe(true);
+    expect(w.selected(3n, t(OKB))).toBe(false);
+  });
+
+  it("also guards unlisted tournaments whose bond covers a challenge, and leaves low-bond decoys alone", () => {
+    const w = tower(new FakeChain(CHIPS[0]!), { tids: [1n, 2n], guardMinBondWei: OKB / 1000n });
+    expect(w.selected(1n, t(0n))).toBe(true); // listed: always guarded
+    expect(w.selected(3n, t(OKB / 1000n))).toBe(true);
+    expect(w.selected(4n, t(OKB / 1000n - 1n))).toBe(false);
+    expect(w.selected(5n, t(0n))).toBe(false);
+    expect(w.filtered).toBe(true);
+  });
+
+  it("still applies the cabinet filter", () => {
+    const w = tower(new FakeChain(CHIPS[0]!), { guardMinBondWei: 0n, cabinets: [2n] });
+    expect(w.selected(3n, t(OKB, 1n))).toBe(false);
+    expect(w.selected(3n, t(OKB, 2n))).toBe(true);
+  });
+
+  it("alerts when the engine fee float is low", async () => {
+    const chain = new FakeChain(CHIPS[0]!);
+    chain.floatWei = 10n ** 15n;
+    await tower(chain).pass();
+    expect(alerts()).toMatch(/engine fee float/);
+  });
+});

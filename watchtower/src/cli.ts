@@ -34,7 +34,8 @@ const USAGE = `coinop: the COIN-OP watchtower
   --rps 6           requests per second and RPC
   --json            verify: print the receipt as JSON
   run: --data dir  --interval 5 (s)  --once  --no-keeper  --cabinets 1,2  --tids 3,4  --near 600 (s)
-       --port 8788  --host 127.0.0.1  --min-balance 0.01 (OKB)  --withdraw-min 0.002 (OKB; 0 = keep won bonds in the hub)      (env ALERT_WEBHOOK: POST alerts there)`;
+       --port 8788  --host 127.0.0.1  --min-balance 0.01 (OKB)  --withdraw-min 0.002 (OKB; 0 = keep won bonds in the hub)
+       --guard-min-bond 0.001 (OKB; also guard any tournament whose bond is at least this)  --min-float 0.01 (OKB; engine float alert)      (env ALERT_WEBHOOK: POST alerts there)`;
 
 const { values: o, positionals } = parseArgs({
   allowPositionals: true,
@@ -42,7 +43,7 @@ const { values: o, positionals } = parseArgs({
     hub: { type: "string" }, rpc: { type: "string" }, chain: { type: "string" }, rps: { type: "string" }, json: { type: "boolean" },
     data: { type: "string" }, interval: { type: "string" }, once: { type: "boolean" }, send: { type: "boolean" }, "no-keeper": { type: "boolean" },
     cabinets: { type: "string" }, tids: { type: "string" }, near: { type: "string" }, port: { type: "string" }, host: { type: "string" },
-    "min-balance": { type: "string" }, "withdraw-min": { type: "string" }, "from-chain": { type: "boolean" }, "attempt-ms": { type: "string" }, help: { type: "boolean" },
+    "min-balance": { type: "string" }, "withdraw-min": { type: "string" }, "guard-min-bond": { type: "string" }, "min-float": { type: "string" }, "from-chain": { type: "boolean" }, "attempt-ms": { type: "string" }, help: { type: "boolean" },
     relay: { type: "string" }, "per-sender": { type: "string" }, "per-pair": { type: "string" }, "per-hour": { type: "string" }, "max-back": { type: "string" },
   },
 });
@@ -105,10 +106,12 @@ async function run(): Promise<number> {
     chain, store, log, chainId, sender, keeper: !o["no-keeper"], passBudgetMs: o.once ? Infinity : undefined, cabinets: ids(o.cabinets), tids: ids(o.tids), nearSec: num(o.near, 600, "near"),
     minBalanceWei: BigInt(Math.round(num(o["min-balance"], 0.01, "min-balance") * 1e9)) * 1_000_000_000n,
     withdrawMinWei: BigInt(Math.round(num(o["withdraw-min"], 0.002, "withdraw-min") * 1e9)) * 1_000_000_000n,
+    guardMinBondWei: o["guard-min-bond"] === undefined ? undefined : BigInt(Math.round(num(o["guard-min-bond"], 0, "guard-min-bond") * 1e9)) * 1_000_000_000n,
+    minFloatWei: BigInt(Math.round(num(o["min-float"], 0.01, "min-float") * 1e9)) * 1_000_000_000n,
   });
   log.info(`watchtower ${sender ? `SENDING as ${sender.address}` : "DRY RUN"} · hub ${hub} · chain ${chainId} · ${urls.length} RPC(s)`);
   if (urls.length < 2) log.alert("warn", "one-rpc", "only one RPC is configured: no failover (use --rpc url1,url2)");
-  if (sender && !tower.filtered) log.alert("warn", "no-tids", "sending without --tids: anyone can create bond-0 tournaments on our cabinets and make this wallet pay to challenge them (use --tids)");
+  if (sender && !tower.filtered) log.alert("warn", "no-tids", "sending without --tids or --guard-min-bond: anyone can create bond-0 tournaments on our cabinets and make this wallet pay to challenge them");
   const abort = new AbortController();
   for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => abort.abort());
   const server = o.port ? await startServer({ port: num(o.port, 8788, "port"), host: o.host ?? "127.0.0.1", snapshot: () => tower.snapshot(), store }) : null;

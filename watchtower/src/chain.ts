@@ -54,6 +54,12 @@ export class Chain {
   legsOf = (tid: bigint) => this.view<readonly Leg[]>("legsOf", [tid]);
   leaderboard = (tid: bigint) => this.view<readonly bigint[]>("leaderboard", [tid]);
   credit = (a: Address) => this.view<bigint>("credit", [a]);
+  private engineAddr?: Address;
+  /** The CabinetEngine's own OKB float, which pays the container fee on every payout. */
+  async engineFloat(): Promise<bigint> {
+    this.engineAddr ??= await this.view<Address>("engine");
+    return this.pc.getBalance({ address: this.engineAddr });
+  }
 
   async verifier(): Promise<Address> {
     return (this.verifierAddr ??= await this.view<Address>("verifier"));

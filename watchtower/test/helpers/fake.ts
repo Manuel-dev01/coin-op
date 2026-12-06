@@ -58,6 +58,9 @@ export class FakeChain extends Chain {
   }
 
   override credit = async () => this.creditWei;
+  /** the engine's fee float, as the balance check reads it */
+  floatWei = 10n ** 17n;
+  override engineFloat = async () => this.floatWei;
   override tournamentCount = async () => 1n;
   override tournament = async () => ({ ...this.t });
   override challengeDeadline = async () => this.t.end + BigInt(this.t.revealWindow) + 1800n;
