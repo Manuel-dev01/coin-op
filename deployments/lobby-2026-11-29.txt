@@ -195,3 +195,44 @@ putFile assets/verify-R1Pv8Cr9.js (chunk 1/1)  gas 806278  0x2ff595fce7181ef12c9
 putFile assets/wallet-BlDfoi9K.js (chunk 1/1)  gas 430850  0xa5ee2110cc2ace159f4d639508a4ae07ea1a2fb6bfdbf818ad330aa198d8f85f
 putFile assets/WalletSheet-DDRS9cSP.js (chunk 1/1)  gas 1317925  0xf478e143f19f0e850014c8045738964ad35f5712d9fc61fbd4dc7ad74d60edbd
 putFile index.html (chunk 1/1)  gas 281295  0x0c67cb5e4e54c70e51e511b04cc6d1ec935740e278538306e9e8393896babf99
+
+Republish 2026-12-05 (pre-launch audit fixes, commit 5cd6209; frozen build .cache/site-audit; VERIFIED at block 77734741, 32 files, 658769 bytes):
+  putFile assets/About-CcgKNjpB.js (chunk 1/1)  gas 416549  0x2f19cdf49817c9b70cc2565ac54ba9c3008e1d1b6c1d82b131de52aea0de285a
+  putFile assets/app-Cqg4Krd_.js (chunk 1/1)  gas 3323479  0xad8340c44fb805c58cd51fd75206d2c32c6e40f4b07e304977bfe18353511d8d
+  putFile assets/arena-BDFzqsws.js (chunk 1/2)  gas 5492112  0xe3ead8dc610e0af1b6725d52470666299641f45ef2e46a02e1003142c5bbf867
+  appendChunk assets/arena-BDFzqsws.js (chunk 2/2)  gas 306437  0x7fcba60bb71a3a039f342300b6e3b51fe069139d091367e16413df07f0456ca1
+  putFile assets/Bits-gFdz0FDo.js (chunk 1/1)  gas 672194  0x71afa2fd9bc458866e6f3ce224ed67cf0380aa8da6ffd4cc40df9d7b600f4590
+  putFile assets/Cabinet-DjR-VmiA.js (chunk 1/2)  gas 5492136  0x1646407f895bcee4ccdaf7dcba8e9d787084b037bee6cc7b5a69a27f18fdd265
+  appendChunk assets/Cabinet-DjR-VmiA.js (chunk 2/2)  gas 1711211  0xed81e1afbfd76d402b96ce12ab31e8c43d6cf14b944453670495a0f16806f758
+  putFile assets/Create-CrdPTpKN.js (chunk 1/1)  gas 1153155  0x11cbf887d8eed21e239f4a4560a38730a2c806025164ad8e2261ce8be2a78ad8
+  putFile assets/Ghost-DPGsQMj8.js (chunk 1/1)  gas 2183192  0x391bfb9ab4c06a94b4edac8e97bcabbd4ca2c29547ec33a5876c547511ca6b92
+  putFile assets/hooks-D3iaQxpx.js (chunk 1/1)  gas 1455260  0x8e9e975e413e80e4d7edbf143364e00bc611100e963843ff9702d6e48219901b
+  putFile assets/index-BNoNgLr6.css (chunk 1/1)  gas 3674487  0x26d2a19b547e93bcd868094d2305976e2fb31b7b3526f7260c1c339922a49655
+  putFile assets/index-CR3DJCr7.js (chunk 1/14)  gas 5492112  0x4f43a2e8d769eb2744b3c0645849faccc0450ad7bb5d31bc515b918f06fb39fa
+  appendChunk assets/index-CR3DJCr7.js (chunk 2/14)  gas 5366639  0xc68cfbd1b3046de56fdf8d037468081c07667ec8af5e33eed31dd59c4e05fe61
+  appendChunk assets/index-CR3DJCr7.js (chunk 3/14)  gas 5366639  0x33fb7a2b56acd6763cfb1656e9fdeb29b2d277f2b61ca6971eb4822bc74e8c6b
+  appendChunk assets/index-CR3DJCr7.js (chunk 4/14)  gas 5366639  0x6968e70d008976ba18b40b9d1d5fc8d1444428e998a4dfae42b935db14709d8f
+  appendChunk assets/index-CR3DJCr7.js (chunk 5/14)  gas 5366639  0xcfa3cc88ed1824d765473456c844b02a57636eb792cde2dae0a99720fecef455
+  appendChunk assets/index-CR3DJCr7.js (chunk 6/14)  gas 5366639  0xaa36c941b93ab26d6e95e032a7a1cd42d2b3d935bbf358e80cb8e7acfdc1dc56
+  appendChunk assets/index-CR3DJCr7.js (chunk 7/14)  gas 5366639  0x689d75d4e642e8f424734adf8e7cc49a4a66d6bb6cfe01dc1cbd857463abb584
+  appendChunk assets/index-CR3DJCr7.js (chunk 8/14)  gas 5366639  0x1896654551ad82724f2853cd61ec2d68964fc289d6407f2cfa6ff237ad41404b
+  appendChunk assets/index-CR3DJCr7.js (chunk 9/14)  gas 5366639  0xdd25fb867392ef28ebdd0dafb129b9181afd7c5948b68c8b91e9e56ca1c18f71
+  appendChunk assets/index-CR3DJCr7.js (chunk 10/14)  gas 5366639  0xf3d46324d4a81feb7f9296d38ae614b60a56de43a99d73e23c7336e7fa232fb0
+  appendChunk assets/index-CR3DJCr7.js (chunk 11/14)  gas 5366639  0xca6962eecfd310ca6284c5daab974954ad512ae6189ff4a17dca6ccb25b4e907
+  appendChunk assets/index-CR3DJCr7.js (chunk 12/14)  gas 5366639  0x6dae0af4dcfc28d1e495ab180626a0bbfde207df13021d882c55bee1a7c28d42
+  appendChunk assets/index-CR3DJCr7.js (chunk 13/14)  gas 5366639  0x2499ca1283b406e8fe4f92a91ec2b1265a8a04a3ee97c9e04fc8e43efe128ae5
+  appendChunk assets/index-CR3DJCr7.js (chunk 14/14)  gas 3123000  0xe06203baaf9fcebb4ed3065767dd0ce1bc3b323e799744cea16b581a344bb5ae
+  putFile assets/kit-0burfRmz.js (chunk 1/1)  gas 1117176  0xd0403b2d66c9fc8787a9d67ce081b56afa85eb40321097a784c5736684260487
+  putFile assets/Lobby-BLnOM8dM.js (chunk 1/1)  gas 1989221  0x57e33c623aca2e1e8137dc2ac84911a9d62151513219578a68b479a497efd9a7
+  putFile assets/Proof-C4vEvouQ.js (chunk 1/1)  gas 2284323  0x7c233cd4ce35cd1675aa1fedb83bc6eec9dfec512ad784f27220eefd6b1b61f6
+  putFile assets/ReplayView-CJ3MK1Fg.js (chunk 1/1)  gas 3269340  0x49802f66bdb4cced5570f35a2f07c9ae3c1adafe12199a91dada1260bc232b60
+  putFile assets/rpc-DfalvCxn.js (chunk 1/1)  gas 838360  0xac80bf6dde595440b53b6c46504d94a6a43f6ef5fb3bb14530314d8257077d95
+  putFile assets/Sponsor-CqyN4drM.js (chunk 1/1)  gas 1502406  0x56ad738c392850a1b68e1b873a77367aa4c5bcb942979173517a53e8f725a90e
+  putFile assets/tapesendFlow-CIWQTvI5.js (chunk 1/1)  gas 2123195  0xccb446b2b9c37ae41574c8a59bd3c36dbdacaec303c54a2a1f3ab7f63564f457
+  putFile assets/Tournaments-CJnqRkAu.js (chunk 1/3)  gas 5492160  0x668186ee5d3637d8c4563027da8faccb58329f52510193d6823c7a950b618acc
+  appendChunk assets/Tournaments-CJnqRkAu.js (chunk 2/3)  gas 5366711  0x50fc9fc814f58b3b08f8f2e2a8e72729db6458d5a088829c7981ef9545ab8acf
+  appendChunk assets/Tournaments-CJnqRkAu.js (chunk 3/3)  gas 2261898  0x6bcfda95a89c746594344bc73db44a1b3331f4b57cbb705b2db23ab29febec0e
+  putFile assets/verify-HQHMFhxO.js (chunk 1/1)  gas 722019  0x98e4d1f7c2c1c8d33e745b16a9095222fb1015d0c848ddef4d383dd23b5d2e08
+  putFile assets/wallet-B3BCckAx.js (chunk 1/1)  gas 436511  0x85130f1b57abd9ab49b1ce0f91e69797149ae0fca045f38d4bea6d2f8aad1b24
+  putFile assets/WalletSheet-C-W0wclk.js (chunk 1/1)  gas 1329315  0xb65bbf1ddd13883ab7e38b40eedb4874c4a9851880525ecb6e61e87c61b860e0
+  putFile index.html (chunk 1/1)  gas 281283  0x97c746c35cfa181e35dde17c3fe7edd0c2d8bdc921efb141acaf4604be4572bc
