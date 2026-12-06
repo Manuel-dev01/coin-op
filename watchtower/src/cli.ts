@@ -28,7 +28,7 @@ const USAGE = `coinop: the COIN-OP watchtower
        --relay 0x.. (env COINOP_RELAY)  --hub 0x.. (optional, receipts)  --per-sender 5  --per-pair 1  --per-hour 30
        --max-back 2000 (blocks)  --data dir  --interval 10 (s)  --once  --min-balance 0.002 (OKB)
 
-  --hub 0x..        TournamentHub       (env COINOP_HUB)
+  --hub 0x..        TournamentHub       (env COINOP_HUB; default on chain 196: the live mainnet hub)
   --rpc url,url     two or more RPCs    (env COINOP_RPCS, default https://rpc.xlayer.tech)
   --chain 196       chain id            (env COINOP_CHAIN_ID)
   --rps 6           requests per second and RPC
@@ -55,11 +55,14 @@ const num = (s: string | undefined, dflt: number, name: string): number => {
 };
 const ids = (s: string | undefined) => (s ? s.split(",").map((x) => BigInt(x.trim())) : undefined);
 
+/** The live TournamentHub on X Layer mainnet (docs/STATUS.md "Deployed"); the default when the chain is 196. */
+const MAINNET_HUB = "0x5751d48dBdda49bAC6360f14186842E77B5D3Fd5";
+
 function setup(log: Log) {
-  const hub = o.hub ?? process.env.COINOP_HUB;
-  if (!hub || !isAddress(hub)) throw new Error("set --hub or COINOP_HUB to the TournamentHub address");
   const urls = (o.rpc ?? process.env.COINOP_RPCS ?? "https://rpc.xlayer.tech").split(",").map((u) => u.trim()).filter(Boolean);
   const chainId = num(o.chain ?? process.env.COINOP_CHAIN_ID, 196, "chain");
+  const hub = o.hub ?? process.env.COINOP_HUB ?? (chainId === 196 ? MAINNET_HUB : undefined);
+  if (!hub || !isAddress(hub)) throw new Error("set --hub or COINOP_HUB to the TournamentHub address");
   const pool = new RpcPool({ urls, chainId, rps: num(o.rps, 6, "rps"), log });
   return { hub: getAddress(hub) as Address, pool, chainId, chain: new Chain(pool, getAddress(hub)), urls };
 }

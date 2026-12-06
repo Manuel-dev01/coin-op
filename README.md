@@ -48,15 +48,73 @@ Other pages:
 - **Create** (`#/create`): check a cabinet file, play it, tape it out and list it from your wallet.
 - **TapeSend ghost challenges:** send a friend your run as a ghost to race.
 
-## Verify it yourself
-Nothing here needs a key, and nothing is sent.
+## Reproduce it
+Every claim in this README can be checked from a fresh clone. Steps 1–4 and 6 only read from X Layer mainnet: they
+need no key, no wallet and no funds, and they send nothing. Step 5 runs on a local fork.
+
+**You need** Node 20+, pnpm (`corepack enable` gives you the pinned version) and, for step 5 only,
+[Foundry](https://book.getfoundry.sh/getting-started/installation). Yosys ships inside the repo's npm dependencies
+as WebAssembly, so there is nothing else to install.
 ```bash
-pnpm install
-pnpm -C watchtower coinop verify <claimId>          # re-run a claim on the simulator and on chain (0 = verified, 1 = fraud)
-pnpm -C sim exec tsx scripts/verify-cabinets.ts     # netlist, circuit info and chained step() ticks vs the simulator
-pnpm -C web exec tsx scripts/verify-live.ts         # the Proof page's check, from the command line
-pnpm -C web exec tsx scripts/metrics.ts             # season numbers, read only from chain (with the block)
+git clone --recursive https://github.com/Manuel-dev01/coin-op && cd coin-op
+corepack enable && pnpm install          # about a minute
 ```
+
+**1. The games on chain are exactly what our Verilog compiles to** (about 15 s)
+```bash
+pnpm -C compiler exec tsx scripts/rebuild-onchain.ts
+# carry/carry.v -> circuit #3: built 1858 B 0xc13f… · chain 1858 B 0xc13f… · MATCH
+# bitrain/bitrain.v -> circuit #4: built 3423 B 0x0144… · chain 3423 B 0x0144… · MATCH
+```
+
+**2. The browser simulator is bit-exact with the chip** (about a minute). This script runs recorded rows and a
+60-tick chained game through `processor.step()` on mainnet and through the simulator, and compares every bit.
+```bash
+pnpm -C sim exec tsx scripts/verify-cabinets.ts
+# {"name":"carry","id":"3",...,"netlistOk":true,"infoOk":true,"rows":40,"rowsOk":40,"ticks":60,"ticksOk":60}
+# {"name":"bitrain","id":"4",...,"netlistOk":true,"infoOk":true,"rows":40,"rowsOk":40,"ticks":60,"ticksOk":60}
+pnpm -C web exec tsx scripts/verify-live.ts     # the site's Proof page check, from the command line: ALL MATCH
+```
+
+**3. Re-run any tournament claim yourself.** Claim ids are listed on the
+[watchtower status page](https://watchtower-production-4c9ee657.up.railway.app/) once scores are revealed.
+```bash
+pnpm -C watchtower coinop verify <claimId>      # exit 0 = verified, 1 = fraud, 2 = could not verify
+```
+
+**4. Season numbers, straight from chain** (with the block they were read at)
+```bash
+pnpm -C web exec tsx scripts/metrics.ts
+```
+
+**5. Watch a fake score get struck out and the winner paid from the coin box** (mainnet fork, about 90 s)
+```bash
+cd contracts && forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol -vv
+```
+`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` runs the whole loop against the real processor on a
+fork:
+1. A sponsor funds a 100 USDT0 pool into the coin box.
+2. Two players commit and reveal honest runs. A third reveals a fabricated high score, which leads the leaderboard.
+3. A challenge against an honest chunk fails. The watchtower's challenge re-runs the fake's final chunk with
+   `step()`: the verdict is `WrongScore`, the claim is struck out, and its bond goes to the watchtower.
+4. After the challenge window, `finalize` pays from the container:
+   - 1st place 50 USDT0 and 2nd place 25;
+   - the fake gets 0;
+   - the creator split (10) and platform split (5) are paid;
+   - the unfilled 3rd prize goes back to the sponsor.
+
+   The coin box ends at 0.
+
+The other tests check simulator parity on the real chip and print measured gas.
+
+**6. Run the arcade locally**
+```bash
+pnpm -C web dev                                 # http://localhost:5173, reads the same mainnet contracts
+```
+
+**All unit tests:** run `pnpm test` (web, watchtower, compiler, sim), and in `contracts/` run
+`forge test --no-match-path "test/fork/*"`.
+
 Every number COIN-OP publishes comes from the chain or from a script in this repo. Free play is not on chain, so it
 is never counted.
 
@@ -93,7 +151,7 @@ reads its addresses from [web/src/config/deployments.ts](web/src/config/deployme
 - **Sponsored tournaments.** Brands, projects and communities fund prize pools in USDT0. A sponsor gets a
   tournament on a cabinet and a report of what the chain says happened. Season 0 is funded by the COIN-OP team.
 - **Fees.** The hub carries a platform fee and a creator fee per tournament (`platformBps`, `creatorBps`). Season 0
-  sets both to 0.
+  sets both to 0. The fork test in step 5 of "Reproduce it" pays both splits.
 - **Creators** tape out and list their own cabinets. A creator fee on tournaments run on their cabinet pays them.
 - **Later:** paid-entry skill pools (disabled in v0: `PaidPoolsNotInV0`), more cabinets, a creator studio.
 
@@ -109,12 +167,10 @@ reads its addresses from [web/src/config/deployments.ts](web/src/config/deployme
 | [brand/](brand/) | X profile assets, launch reel and thread cards (rebuilt by [brand/reel](brand/reel)) |
 | [docs/](docs/) | spec, research, security, hosting and the status log |
 
-**Build and test.** Run `pnpm install`, then `pnpm test`. Last run (2026-12-06), all passing:
-- web: 224 tests
-- watchtower: 119
-- compiler: 49
-- sim: 28
-- contracts: 65 (`forge test --no-match-path "test/fork/*"`; fork tests run against `https://rpc.xlayer.tech`)
+**Build and test.** Last run 2026-12-06 from a fresh clone of this repository, all passing:
+- `pnpm test` (about 2.5 min): web 224 tests, watchtower 119, compiler 49, sim 28.
+- `forge test --no-match-path "test/fork/*"` in `contracts/` (about 5 min): 65.
+- `CoinOpFlow` fork suite against `https://rpc.xlayer.tech`: 5.
 
 **Hosting.** The site needs no server: it is on DeWEB. The watchtower and the TapeSend relay run on Railway
 ([docs/HOSTING.md](docs/HOSTING.md)). Their status page is
