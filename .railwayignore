@@ -1,0 +1,26 @@
+# Only the files watchtower/Dockerfile copies are needed. Never send secrets or local state into a build.
+.env
+.env.*
+**/.env
+*.key
+keystore/
+.cache/
+**/node_modules
+**/dist
+.git/
+contracts/
+circuits/
+designs/
+deployments/
+docs/
+brand/
+scripts/
+compiler/*
+!compiler/package.json
+web/*
+!web/package.json
+!web/src/
+sim/test/
+sim/fixtures/
+sim/reports/
+watchtower/test/
