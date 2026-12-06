@@ -294,7 +294,7 @@ export const arenaEn = {
   "land.a3": "Import the backup you saved after committing. Without the run and its key, nobody can reveal it for you.",
   "land.q4": "When is the prize paid?",
   "land.a4": "After the reveal window and a 30-minute challenge window. Then anyone can send the settlement transaction that pays from the coin box.",
-  "land.sponsor": "Sponsor and creator tools: coming soon.",
+  "land.sponsor": "Sponsor a tournament or tape out your own cabinet, from your wallet.",
 } as const;
 
 export const arenaZh: Record<keyof typeof arenaEn, string> = {
@@ -592,5 +592,5 @@ export const arenaZh: Record<keyof typeof arenaEn, string> = {
   "land.a3": "导入你提交后保存的备份。没有这一局和它的密钥，谁也无法替你揭示。",
   "land.q4": "什么时候付款？",
   "land.a4": "揭示期和 30 分钟异议期之后，任何人都可以发送结算交易，由投币箱付款。",
-  "land.sponsor": "赞助与创作者工具：即将推出。",
+  "land.sponsor": "从你的钱包赞助锦标赛，或流片你自己的街机。",
 };

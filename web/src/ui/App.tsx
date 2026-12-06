@@ -115,7 +115,7 @@ export function App() {
   else if (page === "create" && a === "preview") {
     tab = "create";
     body = <CreatePreview />;
-  } else if (page === "create") (tab = "create"), (body = <CreatePage />);
+  } else if (page === "create") (tab = "create"), (body = <CreatePage onConnect={openSheet} />);
   else (tab = "arcade"), (body = <Lobby />);
 
   // the controls need the bottom of a phone screen while playing (App 1 · 03 has no header or tabs)

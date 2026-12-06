@@ -1,10 +1,12 @@
 /**
  * Creator overview (App 3 · 24). What works today: check a CAB-1 cabinet file against the real limits (the CAB-1 pin
- * map, CabinetEngine's listing gate) and play it in this browser. Taping out and listing from this site: coming soon.
+ * map, CabinetEngine's listing gate), play it in this browser, then tape it out and list it from the creator's wallet
+ * (CreateTapeout, loaded on demand while the contracts are deployed).
  */
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { OP_REF } from "@coin-op/sim";
 import { circuitFor, normalizeCabinet, type CabinetDef } from "../../engine/cabinet";
+import { deployment } from "../../lib/deployment";
 import { pick, translate, useI18n, type MsgKey } from "../../lib/i18n";
 import { href, navigate } from "../../lib/router";
 import { S } from "../landing/css";
@@ -46,7 +48,15 @@ export function lintCabinet(raw: unknown): { def: CabinetDef | null; lints: Lint
 let preview: CabinetDef | null = null;
 export const previewCabinet = () => preview;
 
-export function CreatePage() {
+const TapeoutPanel = lazy(() => import("./CreateTapeout").then((m) => ({ default: m.TapeoutPanel })));
+
+/** Transistors a flat netlist burns at tape-out: one NAND per gate that is not a latch, one LATCH per state bit. */
+export function cellsOf(def: CabinetDef) {
+  const c = circuitFor(def);
+  return { nand: c.info.gateCount - c.info.nState, latch: c.info.nState };
+}
+
+export function CreatePage({ onConnect = () => {} }: { onConnect?: () => void }) {
   const { t, lang } = useI18n();
   const [res, setRes] = useState<ReturnType<typeof lintCabinet> | null>(null);
   const th = themeOf(undefined);
@@ -54,8 +64,8 @@ export function CreatePage() {
     ["01", "#7ee2a8", t("cr.s1"), t("cr.s1d"), true],
     ["02", res?.def ? "#7ee2a8" : "#ffb547", t("cr.s2"), t("cr.s2d"), true],
     ["03", res?.def ? "#ffb547" : "#938a7a", t("cr.s3"), t("cr.s3d"), true],
-    ["04", "#938a7a", t("cr.s4"), t("common.soon"), false],
-    ["05", "#938a7a", t("cr.s5"), t("common.soon"), false],
+    ["04", res?.def ? "#ffb547" : "#938a7a", t("cr.s4"), t("cr.s4d"), true],
+    ["05", "#938a7a", t("cr.s5"), t("cr.s5d"), true],
   ];
   const load = async (f: File) => {
     try {
@@ -91,6 +101,11 @@ export function CreatePage() {
         <button type="button" onClick={() => ((preview = res.def), navigate(href("create", "preview")))} style={{ ...quietBtn(48), border: "1.5px solid #ffb547", color: "#ffb547", background: "transparent" }}>
           ▶ {t("cr.preview", { name: pick(lang, res.def.name) })}
         </button>
+      )}
+      {res?.def && deployment() && (
+        <Suspense fallback={null}>
+          <TapeoutPanel def={res.def} cells={cellsOf(res.def)} onConnect={onConnect} />
+        </Suspense>
       )}
       <span style={LABEL}>{t("cr.note")}</span>
     </div>
