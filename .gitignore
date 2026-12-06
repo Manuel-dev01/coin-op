@@ -45,3 +45,8 @@ docs/HOSTING.md
 PLAN.md
 brand/x-launch.md
 designs/
+
+# submission drafts and demo video renders (local)
+submission/
+brand/demo/out/
+brand/demo/capture/

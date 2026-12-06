@@ -128,7 +128,8 @@ pnpm -C web exec tsx scripts/metrics.ts
 ```bash
 cd contracts && forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol -vv
 ```
-`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` runs the whole loop against the real processor on a fork:
+`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` runs the whole loop on a fork, against the real TapeOut contracts (factory, transistors, containers) and the
+COIN-OP contracts, with a test cabinet taped out on a fresh processor:
 1. A sponsor funds a 100 USDT0 pool into the coin box.
 2. Two players commit and reveal honest runs. A third reveals a fabricated high score, which leads the leaderboard.
 3. A challenge against an honest chunk fails. The watchtower's challenge re-runs the fake's final chunk with `step()`.

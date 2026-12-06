@@ -126,7 +126,7 @@ pnpm -C web exec tsx scripts/metrics.ts
 ```bash
 cd contracts && forge test --fork-url https://rpc.xlayer.tech --match-path test/fork/CoinOpFlow.t.sol -vv
 ```
-`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` 在分叉链上对真实处理器跑完整流程：
+`test_fork_fullLoop_fakeChallenged_winnerPaidFromContainer` 在分叉链上跑完整流程：使用真实的 TapeOut 合约（工厂、晶体管、容器）和 COIN-OP 合约，以及在新建处理器上流片的一台测试街机：
 1. 赞助方把 100 USDT0 奖池注入投币箱。
 2. 两名玩家提交并揭示真实对局；第三名玩家揭示一个伪造的高分，一度登顶排行榜。
 3. 针对真实区块的挑战失败。守望者用 `step()` 重跑伪造成绩的最后一个区块，判定为 `WrongScore`：该成绩被判无效，
