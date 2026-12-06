@@ -1,10 +1,15 @@
 # COIN-OP security notes (contracts v0)
 
-Scope: `contracts/src/Cab1.sol`, `ReplayVerifier.sol`, `CabinetEngine.sol`, `TournamentHub.sol`,
-`utils/ReentrancyGuard.sol`. Status (2026-11-22): **unaudited, not deployed.** It was reviewed by its author,
-fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked with Slither (below).
+## Reporting a vulnerability
+If you find a bug that could put funds at risk, please don't open a public issue. Send a direct message to
+[@coinop_tape](https://x.com/coinop_tape) on X with the contract, the function and a way to reproduce it. Prize pools are kept small while the contracts are unaudited.
 
-## 1. Trust model and honest risks (put these in the README)
+
+Scope: `contracts/src/Cab1.sol`, `ReplayVerifier.sol`, `CabinetEngine.sol`, `TournamentHub.sol`,
+`utils/ReentrancyGuard.sol`. Status: **unaudited**, deployed on X Layer mainnet since 2026-12-05
+([DEPLOYMENTS.md](DEPLOYMENTS.md)). The contracts were reviewed by their author, fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked with Slither (below).
+
+## 1. Trust model and honest risks
 - **TapeOut is unaudited and upgradeable.** The container logic sits behind beacon `0x9b13…8f44`, whose owner
   `0xB3D8…3138` can replace the code of every container, our coin boxes included (docs/S4.md §1.4). SiteRegistry,
   DomainBinding, the TapeSend hub and the factory are owner-upgradeable too. Our contracts cannot defend against an
@@ -60,8 +65,8 @@ fuzzed with Foundry invariants ([CONTRACTS.md](CONTRACTS.md) §7) and checked wi
   - wire the hub once.
 
   It cannot touch pools, legs, claims, bonds or containers.
-- **Hot keys on Railway (user decision 2026-12-06).** The watchtower and TapeSend relay keys are Railway service
-  variables as well as `.env` (docs/HOSTING.md). Each wallet holds only gas (alerts at 0.01 / 0.002 OKB); the relay
+- **Hot keys on Railway (decided 2026-12-06).** The watchtower and TapeSend relay keys are Railway service
+  variables as well as `.env` ([WATCHTOWER.md](WATCHTOWER.md#hosting)). Each wallet holds only gas (alerts at 0.01 / 0.002 OKB); the relay
   wallet also holds the lobby NFT (circuit #1), which controls the lobby container's TapeSend outbox but no prize
   money. A leaked hot key can spend that gas and send lobby messages; it cannot move pools, which only the engine can.
   The deployer (hub and engine admin) never leaves `.env`.

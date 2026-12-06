@@ -1,7 +1,8 @@
 # Mainnet deployment and DeWEB publishing
 
-Status (2026-11-29): **rehearsed on a fork only. Nothing here has been sent to mainnet.** Launch (free play) needs only §L.
-Prize tournaments come later as a promotion: §B-§H.
+This is the runbook used for the mainnet launch: the free-play lobby (§L, 2026-11-29), then the contracts and
+Season 0 tournaments (§B-§H, 2026-12-05/06). It was rehearsed on a fork first. The resulting addresses and
+transactions are in [DEPLOYMENTS.md](DEPLOYMENTS.md). The status notes inside sections are as of when each was written.
 
 Sections: **L launch path (lobby site)** · A gateway findings · B who holds what · C tournament runbook · D rehearsal and
 costs · E funding · F explorer verification · G what cannot be undone · H unverified.
@@ -45,7 +46,7 @@ build would be about 0.0046 OKB. Re-check with the L2 dry run on the frozen buil
 ### L.3 Steps and approval points
 One-time shell setup (Git Bash). The key is loaded into the environment and never echoed:
 ```
-cd "<repo>"; set -a; . ./.env; set +a              # DEPLOYER_PK from .env (the user runs this line)
+cd "<repo>"; set -a; . ./.env; set +a              # DEPLOYER_PK from .env (the key holder runs this line)
 export XLAYER_RPC=https://rpc.xlayer.tech DEPLOYER=0xc3fa98E6e276f840B636fB2D979d2a3F37585938
 export FOUNDRY_CONFIG=script/foundry.deploy.toml   # used by forge from contracts/
 ```

@@ -1,4 +1,4 @@
-/** Copy for the App 1-3 screens (designs/COIN-OP App *.dc.html), merged into the dictionary in i18n.ts. */
+/** Copy for the App 1-3 screens (the App 1-3 designs), merged into the dictionary in i18n.ts. */
 export const appEn = {
   "nav.sponsor": "Sponsor",
   "nav.create": "Create",

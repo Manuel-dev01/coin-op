@@ -1,8 +1,8 @@
 # COIN-OP watchtower
 
-Status (2026-11-29): built and tested on mocks and on an anvil fork of X Layer with the real chips. **Never run against
-mainnet contracts, because ours are not deployed. It has sent no mainnet transaction.** Prize tournaments have moved to a
-later promotion, so the launch does not depend on it. Code: `watchtower/`.
+Status: **live on X Layer mainnet since 2026-12-06**, guarding the Season 0 tournaments from Railway (see
+[Hosting](#hosting)). Its public status page is https://watchtower-production-4c9ee657.up.railway.app/. Before going
+live it was tested on mocks and on an anvil fork of X Layer with the real chips. Code: `watchtower/`.
 
 Tournament claims settle optimistically: a fabricated claim that nobody challenges before `challengeDeadline` is paid.
 The watchtower is that challenger. It also verifies honest claims, writes receipts, and acts as keeper (finalize, settle).
@@ -126,7 +126,7 @@ The e2e test "a deliberately broken watchtower" is the fork-level negative contr
 
 ## 4. Measured cost per claim
 **Mainnet, read-only.** `scripts/measure-mainnet.ts`, block 77,037,656, public RPC. The compiled ReplayVerifier is
-supplied as an `eth_call` state override, because ours is not deployed. Rounds are the fixture's recorded bot rounds.
+supplied as an `eth_call` state override (this measurement predates the mainnet deployment). Rounds are the fixture's recorded bot rounds.
 
 | Chip | Round | Chunks | Gas per full chunk (`eth_estimateGas`) | Last chunk | Whole round | eth_call time (sum) | States = simulator |
 |---|---|---|---|---|---|---|---|
@@ -160,7 +160,7 @@ supplied as an `eth_call` state override, because ours is not deployed. Rounds a
 - **Allowlist: use `--tids`.** Anyone can create a tournament on any listed cabinet (pool > 0, any bond), including
   ours, so `--cabinets` filters nothing useful. Send mode without `--tids` logs a warning. Also pause
   `createTournament` on the hub once our tournaments exist (it does not affect running tournaments).
-- **First mainnet transaction of each kind** (first challenge, first finalize, first settle) needs the user's
+- **First mainnet transaction of each kind** (first challenge, first finalize, first settle) needs the team's
   approval. Run in dry-run mode first, and check that `coinop verify` agrees on real claims.
 - **Monitoring:** `ALERT_WEBHOOK` (e.g. a Telegram or Slack relay), `/status.json`, and `alerts.jsonl`.
 
@@ -200,3 +200,17 @@ supplied as an `eth_call` state override, because ours is not deployed. Rounds a
    succeed while the payout fails for lack of gas (63/64 rule), leaving the legs deferred. Nothing is lost, since
    `settle` retries, but a keeper must not trust `eth_estimateGas`. The watchtower uses estimate × 2 + 1M.
 3. Seed 1 gives an empty BIT RAIN game (documented in CABINETS.md); test helpers avoid it.
+
+## Hosting
+Since 2026-12-06 the watchtower and the TapeSend relay run on Railway as two services built from one image,
+[watchtower/Dockerfile](../watchtower/Dockerfile). [watchtower/deploy/start.sh](../watchtower/deploy/start.sh)
+picks the role from `COINOP_ROLE`:
+- **`watchtower`** runs `coinop run --send`. It verifies every claim, challenges fakes, finalizes and settles. It
+  guards tournaments 1 and 2, plus any tournament whose bond is at least 0.001 OKB (see SECURITY.md).
+- **`relay`** runs `coinop relay --send`. It delivers ghost challenges and payout receipts from the lobby container.
+
+Each service has a volume at `/data` for its state: claims seen, receipts, rate limits and a nonce journal. The two
+hot keys are Railway secrets, and the deployer key is never on a server. Their wallets are listed in
+[DEPLOYMENTS.md](DEPLOYMENTS.md#hosted-services). Never run a second sending copy with the same key, because the two
+would fight over nonces. Run local copies without `--send`.
+

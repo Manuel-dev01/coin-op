@@ -1,5 +1,5 @@
 /**
- * Landing copy, from designs/COIN-OP Landing v2.dc.html (T() and T2()). Changes from the design, all because the design
+ * Landing copy, from the Landing v2 design (T() and T2()). Changes from the design, all because the design
  * predates commit-reveal or states something the contracts do not do (docs/CONTRACTS.md §5), are marked "CHANGED".
  * {nand}/{latch}/{id} are filled from the bundled cabinets and config, never typed in.
  */

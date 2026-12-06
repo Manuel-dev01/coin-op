@@ -1,5 +1,5 @@
 /**
- * Landing, ported from designs/COIN-OP Landing v2.dc.html: same structure, inline styles (through S()), copy, timings
+ * Landing, ported from the Landing v2 design: same structure, inline styles (through S()), copy, timings
  * and layout. The scene logic is in ../landing/scene.ts and runs on the real chips. With reduced motion the scroll scene
  * is replaced by a static version of the same five panels (../landing/Static.tsx).
  */

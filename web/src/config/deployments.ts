@@ -1,5 +1,5 @@
 /**
- * Real mainnet deployments (X Layer, chain 196). Source of truth: docs/STATUS.md "Deployed".
+ * Real mainnet deployments (X Layer, chain 196). Every tx is listed in docs/DEPLOYMENTS.md.
  * Every entry here must be checkable on chain; never add placeholder addresses.
  */
 export type Hex = `0x${string}`;
@@ -75,7 +75,7 @@ export const SETUP_TXS: TxEntry[] = [
   { label: { en: "mint 40 LATCH (id 1)", zh: "铸造 40 个 LATCH（id 1）" }, tx: "0x819223d18b4520c4091e226923a8f5797d8cd1026a299e8447ae6e4bb8c8c63e", block: 76590278, gas: 103034 },
 ];
 
-/** Each cabinet's prize coin box: the ERC-6551 container opened when the cabinet was listed (docs/STATUS.md "Deployed"). */
+/** Each cabinet's prize coin box: the ERC-6551 container opened when the cabinet was listed (docs/DEPLOYMENTS.md). */
 export const COIN_BOXES: { cabinet: "bit-rain" | "carry"; name: string; cabinetId: number; circuitId: number; address: Hex; tx: Hex }[] = [
   { cabinet: "bit-rain", name: "BIT RAIN", cabinetId: 1, circuitId: 4, address: "0x2f9378D82Ac8f92cf53fcDd2D191B667fE240F1f", tx: "0xc49a1a9880077b44611ba5ba68db6820cc08ef34993f1002bc1a83e585ba05e0" },
   { cabinet: "carry", name: "CARRY", cabinetId: 2, circuitId: 3, address: "0xD3e0ff8C59C13Bc9dEe7192eDD499e064D6134BD", tx: "0x3069ea087c542af3f41991ffe5ab5be7e231065c14dd1bd223520039f5247b53" },
@@ -102,6 +102,6 @@ export const DEPLOYMENT: { hub: Hex | null; engine: Hex | null; verifier: Hex | 
 
 /**
  * ChallengeRelay (TapeSend request board) that the COIN-OP relay forwards from the lobby container. null = not deployed:
- * the "Send via TapeSend" option is shown as coming soon. Deployed 2026-11-30 (docs/STATUS.md "Deployed").
+ * the "Send via TapeSend" option is shown as coming soon. Deployed 2026-11-30 (docs/DEPLOYMENTS.md).
  */
 export const TAPESEND_RELAY: Hex | null = "0xda55eb83a9801Cb29E4b33277990D9C408FaEc35";

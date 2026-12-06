@@ -98,7 +98,7 @@ The relay sends nothing and raises a critical alert if the key no longer holds t
 
 **Key exposure.** Today the lobby holder is the deployer EOA, so a running relay keeps the deployer key in a long-lived
 process. To separate them, move the lobby NFT to a dedicated EOA. That EOA then also becomes the DeWEB site holder, so
-publishing must use the same key. This is a decision for the user.
+publishing must use the same key. This is a team decision.
 
 ## 4. Spam limits and privacy
 
@@ -151,13 +151,13 @@ OKB figures assume a 0.02 gwei base fee (docs/RESEARCH.md). forge's estimate use
 | `hub.send`, 196 B, new endpoint (execution only) | lobby holder | 153,588 | — |
 | `hub.send`, 115 B, warm endpoint (execution only) | lobby holder | 83,248 | — |
 
-## 7. First-of-kind mainnet transactions (each needs the user's approval; steps 1-3 sent, see docs/STATUS.md)
+## 7. First-of-kind mainnet transactions (steps 1-3 sent; txs in [DEPLOYMENTS.md](DEPLOYMENTS.md))
 
 | # | Transaction | Sender | Cost |
 |---|---|---|---|
 | 1 | Deploy `ChallengeRelay` (`APPROVED=challenge-relay`, `script/ChallengeRelay.s.sol`). **Sent 2026-11-30:** `0x6201f2dc…861e`, 336,110 gas | deployer | gas only, ≈ 0.0000067 OKB |
-| 2 | First `hub.send` from the lobby container, e.g. a test challenge to the user's own wallet. **Sent 2026-12-02** (a plain test message, `web/scripts/tapesend-test.ts`): `0xfdeded73…a5ee`, 188,924 gas | deployer (lobby holder) | gas only, ≈ 0.0000041 OKB |
-| 3 | First relayed challenge: a player's `ChallengeRelay.request` (the user's own wallet for the test), then the relay's `hub.send`. **Done 2026-12-05:** request `0x80faf2ab…2814`, delivery `0x2336fe7b…00cb` | player, then deployer | gas only, ≈ 0.0000015 + 0.0000041 OKB |
+| 2 | First `hub.send` from the lobby container, e.g. a test challenge to a team wallet. **Sent 2026-12-02** (a plain test message, `web/scripts/tapesend-test.ts`): `0xfdeded73…a5ee`, 188,924 gas | deployer (lobby holder) | gas only, ≈ 0.0000041 OKB |
+| 3 | First relayed challenge: a player's `ChallengeRelay.request` (a team wallet for the test), then the relay's `hub.send`. **Done 2026-12-05:** request `0x80faf2ab…2814`, delivery `0x2336fe7b…00cb` | player, then deployer | gas only, ≈ 0.0000015 + 0.0000041 OKB |
 | 4 | First payout receipt: a `hub.send` after the first real prize payout. Needs the contracts deployed and funded, so it belongs to the promotion | deployer (lobby holder) | gas only, ≈ 0.0000035 OKB |
 
 Then:

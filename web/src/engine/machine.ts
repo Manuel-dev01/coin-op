@@ -1,6 +1,6 @@
 /**
  * One CAB-1 round on the reference simulator. Used both for live play and for replays, so a recorded run and
- * its re-execution share every line of code. Rules (docs/SPEC.md §4):
+ * its re-execution share every line of code. Rules (docs/CAB1.md):
  *   tick 0 = RESET with SEED; then up to maxTicks gameplay ticks with 4 button bits each;
  *   score = SCORE at the first gameplay tick whose OVER = 1, else SCORE at gameplay tick maxTicks.
  * Same conventions as contracts/src/Cab1.sol (inputsAt, FIRST_SCORED_TICK); keep them in sync.

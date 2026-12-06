@@ -1,6 +1,7 @@
 # Research: verified facts (2026-11-16)
 
-Anything marked **TBC** has not been verified yet and is assigned to a spike in SPEC.md §9.
+These are facts about X Layer and TapeOut that were checked on chain before the build. Anything marked **TBC** was
+not verified at the time of writing.
 
 ## 1. Hackathon
 - **Window:** Oct 16 2026 – Dec 7 2026, 23:59 UTC. The event page calls the deadline "provisional". There is an offline Demo Day for shortlisted teams; date and city not announced.

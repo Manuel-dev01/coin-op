@@ -55,7 +55,7 @@ const num = (s: string | undefined, dflt: number, name: string): number => {
 };
 const ids = (s: string | undefined) => (s ? s.split(",").map((x) => BigInt(x.trim())) : undefined);
 
-/** The live TournamentHub on X Layer mainnet (docs/STATUS.md "Deployed"); the default when the chain is 196. */
+/** The live TournamentHub on X Layer mainnet (docs/DEPLOYMENTS.md); the default when the chain is 196. */
 const MAINNET_HUB = "0x5751d48dBdda49bAC6360f14186842E77B5D3Fd5";
 
 function setup(log: Log) {

@@ -1,5 +1,5 @@
 /**
- * The landing's scroll scene, ported from designs/COIN-OP Landing v2.dc.html (componentDidMount / tick / frame /
+ * The landing's scroll scene, ported from the Landing v2 design (componentDidMount / tick / frame /
  * drawDie / drawTrace / layout), with the mock-up's stand-ins replaced by the real chips:
  *  - the 8x8 screen, the wafer dies and the cabinet cards show real CAB-1 frames from `Machine` (BIT RAIN #4, CARRY #3);
  *  - the die under the loupe is the real netlist, one cell per gate (NAND square, LATCH round), lit by stepBits signals;

@@ -1,8 +1,8 @@
 # COIN-OP contracts v0
 
-Status (2026-11-22): written and tested on mocks and on an X Layer mainnet fork. **Not deployed. Nothing has been
-broadcast.** Slither has been run and triaged in [SECURITY.md](SECURITY.md). TapeOut is unaudited and its container
-logic can be upgraded by its owner, so keep pools small (project rule).
+Status: **deployed on X Layer mainnet** (2026-12-05; addresses and txs in [DEPLOYMENTS.md](DEPLOYMENTS.md)). Tested
+on mocks and on an X Layer mainnet fork, and checked with Slither (triage in [SECURITY.md](SECURITY.md)). **Unaudited.**
+TapeOut is unaudited too, and its owner can upgrade the container logic, so prize pools are kept small.
 
 Source: `contracts/src/`. Tests: `contracts/test/`. Commands are in §8.
 
@@ -151,7 +151,7 @@ a paged view getter.
 - No admin function reads or writes a tournament's pool, legs, claims or bonds, or any container
   (`invariant_noAdminFundPath`, `test_adminPathsMoveNoContainerFunds`).
 
-### 5.4 Replay copying: solved with commit–reveal (2026-11-24, user decision)
+### 5.4 Replay copying: solved with commit–reveal (decided 2026-11-24)
 **The problem.** Replays must be public to be verified. The first version published them while the tournament was
 still open, so a copier could resubmit the leader's run with a change on the last tick (a tie, good for rank 2 and
 below), or play on from just before its fatal mistake and take **rank 1**.

@@ -1,5 +1,5 @@
 /**
- * Shared pieces of the App 1-3 designs (designs/COIN-OP App *.dc.html, Design System): cabinet themes, the 8x8 DOM
+ * Shared pieces of the App 1-3 designs (App 1-3 and the design system): cabinet themes, the 8x8 DOM
  * grid the designs use for every small screen, and autoplay driven by the real chip.
  */
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, type CSSProperties } from "react";

@@ -15,7 +15,7 @@ npx tsx web/scripts/verify-live.ts 8   # the Proof page's live mainnet check, fr
   layout and drawing, frame drawing, live mainnet verify (`verify.ts`, lazy-loaded).
 - `src/lib/`: i18n dictionary (EN/中文), hash router, DOM helpers, React hooks that bind the engine.
 - `src/ui/`: thin pages and components. All CSS is in `src/ui/styles.css`; colours and spacing are tokens on `:root`.
-- `src/config/deployments.ts`: real mainnet addresses and txs (from docs/STATUS.md).
+- `src/config/deployments.ts`: real mainnet addresses and txs (listed in docs/DEPLOYMENTS.md).
 - `src/cabinets/*.json`: cabinet definitions, bundled at build time.
 
 The simulator is imported from `sim/src` source through the `@coin-op/sim` alias (vite.config.ts, tsconfig.json).

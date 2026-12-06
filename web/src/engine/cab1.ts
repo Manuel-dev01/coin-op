@@ -1,5 +1,5 @@
 /**
- * CAB-1 v0 cabinet I/O standard (docs/SPEC.md §4). Pure functions, no DOM.
+ * CAB-1 v0 cabinet I/O standard (docs/CAB1.md). Pure functions, no DOM.
  *
  * Inputs  (nIn = 21, LSB-first like all TapeOut IO): [0] LEFT [1] RIGHT [2] A [3] B [4] RESET [5..20] SEED
  * Outputs (nOut = 86): [0..63] FRAME 8x8 row-major (row 0 = top) · [64..79] SCORE u16 · [80..81] LIVES ·

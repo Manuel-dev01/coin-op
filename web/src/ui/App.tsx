@@ -92,7 +92,7 @@ export function App() {
   useEffect(() => void document.documentElement.classList.toggle("rm", settings.motion === "reduce"), [settings.motion]);
   const [page = "", a, b] = route.parts;
 
-  // the landing is full-bleed with its own navigation (designs/COIN-OP Landing v2)
+  // the landing is full-bleed with its own navigation (Landing v2 design)
   if (page === "" || page.startsWith("ld-")) return <Landing />;
 
   let body;

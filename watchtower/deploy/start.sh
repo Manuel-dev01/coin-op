@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entry point for the hosted services (docs/HOSTING.md). One image, two roles:
+# Entry point for the hosted services (docs/WATCHTOWER.md, Hosting). One image, two roles:
 #   COINOP_ROLE=watchtower  checks every claim, challenges fakes, finalizes and settles (key WATCHTOWER_PK)
 #   COINOP_ROLE=relay       delivers TapeSend ghost challenges and payout receipts from the lobby container (key LOBBY_PK)
 # COINOP_SEND=1 turns on sending; anything else is a dry run. Addresses and RPCs: COINOP_HUB, COINOP_RELAY, COINOP_RPCS.
