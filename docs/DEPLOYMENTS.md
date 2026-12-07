@@ -53,6 +53,7 @@ chain after publishing.
 | Tournament #2: finalize by the watchtower. No entries, so the whole pool (24.661289 USDT0) went back to the sponsor in the same tx | `0xde45f12d51eb6e91fbf74d3588d3e6fcfaf199dd893ba61bdd877be78e2fe4e8` (block 77,827,177) |
 | Tournament #3, BIT RAIN (cabinet 1): USDT0 approve (the two refunds, recycled) | `0xd386e2f12b03b903ef16b7365ca382f3fcfca7d8c027bdded90b1207749b5a4b` (block 77,827,467) |
 | Tournament #3: createTournament (49.322578 USDT0 into the coin box; entries close 2026-12-07 14:00 UTC) | `0x05e9950e296134afe478fec589ba14acaf751b001eedfa637481300c5e1b3219` (block 77,827,632) |
+| Tournament #3: finalize by the watchtower. No entries, so the whole pool (49.322578 USDT0) went back to the sponsor in the same tx | `0xfb97b2b6c7fa4aceaded2e418187ce7e39b57f24e084b972393ac65a85cc266e` (block 77,906,370) |
 
 ## Hosted services
 The [watchtower](WATCHTOWER.md#hosting) and the TapeSend relay have their own hot wallets:
