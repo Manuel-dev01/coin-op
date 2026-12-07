@@ -14,6 +14,7 @@ import { keccak256, toHex } from "viem";
 import { CHAIN, DEPLOYMENT, PROCESSOR, TAPESEND_RELAY } from "../src/config/deployments";
 import { ChainReader } from "../src/engine/chain";
 import { Rpc } from "../src/engine/rpc";
+import { LEG_KIND, type Leg } from "../src/engine/tournament";
 
 const fmt = (v: bigint, dec: number) => {
   const s = v.toString().padStart(dec + 1, "0");
@@ -39,6 +40,9 @@ const [nextId, cabinetCount, challenges] = await Promise.all([
 const list = await reader.list(50);
 const views = await Promise.all(list.items.map((s) => reader.view(s.t.tid, null)));
 
+const paidSum = (legs: readonly Leg[], kind: number) =>
+  legs.filter((l) => l.paid && l.kind === kind).reduce((s, l) => s + l.amount, 0n);
+
 const tournaments = views.map((v) => ({
   tid: v.t.tid.toString(),
   cabinetId: v.t.cabinetId.toString(),
@@ -46,6 +50,9 @@ const tournaments = views.map((v) => ({
   token: v.token.symbol,
   pool: fmt(v.t.pool, v.token.decimals),
   paidOut: fmt(v.t.paidOut, v.token.decimals),
+  // paidOut includes refunds, so split it: prizes went to winners, refunds back to the sponsor.
+  paidToWinners: fmt(paidSum(v.legs, LEG_KIND.Prize), v.token.decimals),
+  refundedToSponsor: fmt(paidSum(v.legs, LEG_KIND.Refund), v.token.decimals),
   bondOkb: fmt(v.t.bond, 18),
   end: new Date(Number(v.t.end) * 1000).toISOString(),
   finalized: v.t.finalized,
@@ -76,11 +83,11 @@ const out = [
   `- Tournaments: **${tournaments.length}**`,
   `- TapeSend ghost challenges posted to ChallengeRelay: **${snap.tapesendChallengesPosted}**`,
   "",
-  "| Tournament | Cabinet (circuit) | Pool | Paid out | Wallets entered | Runs committed | Scores revealed | Legs paid | Ends (UTC) | Finalized |",
-  "|---|---|---|---|---|---|---|---|---|---|",
+  "| Tournament | Cabinet (circuit) | Pool | Paid to winners | Refunded to sponsor | Wallets entered | Runs committed | Scores revealed | Legs paid | Ends (UTC) | Finalized |",
+  "|---|---|---|---|---|---|---|---|---|---|---|",
   ...tournaments.map(
     (t) =>
-      `| #${t.tid} | #${t.cabinetId} (#${t.circuitId}) | ${t.pool} ${t.token} | ${t.paidOut} ${t.token} | ${t.walletsEntered} | ${t.runsCommitted} | ${t.scoresRevealed} | ${t.legsPaid}/${t.legs} | ${t.end.slice(0, 16).replace("T", " ")} | ${t.finalized ? "yes" : "no"} |`,
+      `| #${t.tid} | #${t.cabinetId} (#${t.circuitId}) | ${t.pool} ${t.token} | ${t.paidToWinners} ${t.token} | ${t.refundedToSponsor} ${t.token} | ${t.walletsEntered} | ${t.runsCommitted} | ${t.scoresRevealed} | ${t.legsPaid}/${t.legs} | ${t.end.slice(0, 16).replace("T", " ")} | ${t.finalized ? "yes" : "no"} |`,
   ),
   "",
   "Wallets entered are counted per tournament (one wallet in two tournaments counts twice). Free play is not on chain and is not counted.",
