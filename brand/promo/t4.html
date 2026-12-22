@@ -1,0 +1,97 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>COIN-OP Tournament #4 card</title>
+<!-- Promo card for Tournament #4 (1600x900, ?lang=en|zh). Rendered by `node render.mjs t4 <lang>`.
+     Numbers read from TournamentHub 0x5751…3Fd5 tournament(4) / prizeBpsOf(4) on 2026-12-11:
+     pool 49.322578 USDT0, prizeBps [5000,3000,2000], end 2026-12-14 22:00 UTC, revealWindow 21600 s, bond 0.001 OKB.
+     Prize amounts are pool * bps / 10000, floored to 6 decimals. The screen is a real BIT RAIN frame (../reel/data.js). -->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+:root { --bg:#100e0b; --ink2:#1a1712; --line:#2e2921; --text:#f3ecdf; --text2:#a89f8f; --text3:#938a7a; --soft:#cfc6b6; --amber:#ffb547; --amberDeep:#b97a1c; --cyan:#73d7f0; --ok:#7ee2a8; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; }
+.card { width: 1600px; height: 900px; position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 30% 45%, rgba(255,181,71,.12), transparent 55%), var(--bg);
+  font-family: "Coinop Sans", "Microsoft YaHei", sans-serif; padding: 64px 80px; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px); }
+.top { display: flex; justify-content: space-between; align-items: baseline; }
+.logo { font-family: "Coinop Pixel"; color: var(--amber); font-size: 30px; text-shadow: 0 0 12px rgba(255,181,71,.6); }
+.tag { font: 600 17px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.live { display: inline-flex; align-items: center; gap: 12px; margin-top: 34px; font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 3px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: #ff5a4a; box-shadow: 0 0 14px #ff5a4a; }
+h1 { margin: 10px 0 0; font-size: 62px; font-weight: 600; line-height: 1.08; letter-spacing: -.5px; }
+h1 em { font-style: normal; color: var(--amber); text-shadow: 0 0 18px rgba(255,181,71,.35); }
+.row { display: flex; gap: 34px; margin-top: 40px; align-items: stretch; }
+.box { background: var(--ink2); border: 1.5px solid var(--line); border-radius: 18px; }
+.k { font: 600 15px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.podium { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; align-items: end; }
+.p { padding: 20px 22px; display: flex; flex-direction: column; justify-content: flex-end; }
+.p .r { font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 2px; }
+.p .a { font: 600 44px "Coinop Mono"; margin-top: 6px; }
+.p .u { font: 500 17px "Coinop Mono"; color: var(--text2); }
+.p .pc { font: 500 16px "Coinop Mono"; color: var(--text3); margin-top: 6px; }
+.p1 { height: 300px; border-color: var(--amberDeep); box-shadow: 0 0 40px rgba(255,181,71,.12) inset; }
+.p1 .a { color: var(--amber); }
+.p2 { height: 250px; } .p3 { height: 210px; }
+.tl { display: flex; margin-top: 34px; gap: 0; }
+.t { flex: 1; padding: 14px 18px; border-top: 3px solid var(--line); }
+.t.on { border-top-color: var(--amber); }
+.t .w { font: 600 16px "Coinop Mono"; color: var(--amber); letter-spacing: 1px; }
+.t .d { font-size: 19px; color: var(--soft); margin-top: 6px; line-height: 1.35; }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 44px; display: flex; justify-content: space-between; font: 500 17px "Coinop Mono"; color: var(--text3); }
+.foot b { color: var(--amber); font-weight: 600; }
+</style>
+<script src="../reel/data.js"></script>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+document.documentElement.lang = lang;
+const T = (en, zh) => (lang === "zh" ? zh : en);
+const BR = window.REEL_DATA.bitRain;
+document.body.innerHTML = `<div class="card">
+<div class="top"><span class="logo">COIN-OP</span><span class="tag">X LAYER · TAPEOUT</span></div>
+<div class="live"><span class="dot"></span>${T("TOURNAMENT #4 · LIVE NOW", "第 4 届锦标赛 · 进行中")}</div>
+<h1>${T("49.32 USDT0 for the top 3 on <em>BIT RAIN.</em>", "比特雨前 3 名，<em>瓜分 49.32 USDT0。</em>")}</h1>
+<div class="row">
+  <div class="box" style="padding:22px;display:flex;flex-direction:column;align-items:center;gap:14px">
+    <canvas id="scr" width="300" height="300"></canvas>
+    <div class="mono k" style="text-align:center">${T("← → CATCH BITS · DODGE GLITCHES", "← → 接数据位 · 躲故障块")}</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column">
+    <div class="podium">
+      <div class="box p p2"><div class="r">${T("2ND", "第 2 名")}</div><div class="a">14.79</div><div class="u">USDT0</div><div class="pc">30%</div></div>
+      <div class="box p p1"><div class="r">${T("1ST", "第 1 名")}</div><div class="a">24.66</div><div class="u">USDT0</div><div class="pc">50%</div></div>
+      <div class="box p p3"><div class="r">${T("3RD", "第 3 名")}</div><div class="a">9.86</div><div class="u">USDT0</div><div class="pc">20%</div></div>
+    </div>
+    <div class="tl">
+      <div class="t on"><div class="w">${T("NOW", "现在")}</div><div class="d">${T("Play free, commit your best run", "免费游玩，提交最佳成绩")}</div></div>
+      <div class="t"><div class="w">${T("DEC 14 · 22:00 UTC", "12 月 14 日 22:00 UTC")}</div><div class="d">${T("Entries close", "参赛截止")}</div></div>
+      <div class="t"><div class="w">+6 H</div><div class="d">${T("Reveal your run", "揭示成绩")}</div></div>
+      <div class="t"><div class="w">+30 MIN</div><div class="d">${T("Chip-checked, paid from the coin box", "芯片核验，投币箱发奖")}</div></div>
+    </div>
+  </div>
+</div>
+<div class="foot"><span>${T("Play", "游玩")}: <b>1-2-441.tapekit.org</b> · ${T("free entry, 0.001 OKB bond refunded on reveal", "免费参赛，0.001 OKB 保证金揭示后退回")}</span><span>${T("unaudited · small pool", "未经审计 · 小额奖池")}</span></div>
+</div>`;
+function screen(cv, cab, i, color) {
+  const g = cv.getContext("2d"), s = cv.width, pad = s * 0.06, cell = (s - 2 * pad) / 8, dot = cell * 0.78;
+  g.fillStyle = "#070605"; g.beginPath(); g.roundRect(0, 0, s, s, s * 0.08); g.fill();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) { const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) { const on = ((v >> k) & 1) ^ 1;
+      g.shadowBlur = on ? dot * 0.6 : 0; g.shadowColor = color; g.fillStyle = on ? color : "#1c1812";
+      g.beginPath(); g.roundRect(pad + k * cell + (cell - dot) / 2, pad + r * cell + (cell - dot) / 2, dot, dot, dot * 0.16); g.fill(); } }
+}
+screen(document.getElementById("scr"), BR, 48, "#ffb547");
+</script>
+</body>
+</html>

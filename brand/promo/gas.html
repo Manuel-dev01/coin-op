@@ -1,0 +1,121 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>COIN-OP builder notes: gas</title>
+<!-- Builder-notes gas card (1600x900, ?lang=en|zh). `node render.mjs gas <lang>`.
+     Every number is from docs/CABINETS.md §4 (X Layer fork, block 76,738,090): avg gas per tick over 1,084 steps,
+     max 30-tick bare step chunk, ticks per 50M eth_call, 271-step round range, gates x 2,400 error.
+     Cell counts: BIT RAIN 449 NAND + 70 LATCH = 519, CARRY 250 + 27 = 277. Screens: real frames from ../reel/data.js. -->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+:root { --bg:#100e0b; --ink2:#1a1712; --line:#2e2921; --text:#f3ecdf; --text2:#a89f8f; --text3:#938a7a; --soft:#cfc6b6;
+  --amber:#ffb547; --amberDeep:#b97a1c; --track:#231f19; --red:#ff6b57; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; }
+.card { width: 1600px; height: 900px; position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 20% 60%, rgba(255,181,71,.10), transparent 55%), var(--bg);
+  font-family: "Coinop Sans", "Microsoft YaHei", sans-serif; padding: 60px 80px; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px); }
+.top { display: flex; justify-content: space-between; align-items: baseline; }
+.logo { font-family: "Coinop Pixel"; color: var(--amber); font-size: 30px; text-shadow: 0 0 12px rgba(255,181,71,.6); }
+.tag { font: 600 17px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.kick { margin-top: 30px; font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 3px; }
+h1 { margin: 10px 0 0; font-size: 58px; font-weight: 600; line-height: 1.08; letter-spacing: -.5px; }
+h1 em { font-style: normal; color: var(--amber); text-shadow: 0 0 18px rgba(255,181,71,.35); }
+.box { background: var(--ink2); border: 1.5px solid var(--line); border-radius: 18px; }
+.grid { display: flex; gap: 28px; margin-top: 40px; height: 520px; }
+.chart { flex: 1; padding: 30px 32px 28px; display: flex; flex-direction: column; gap: 40px; }
+.plot { position: relative; }
+.capall { position: absolute; top: 4px; bottom: 26px; width: 0; border-left: 2px dashed var(--red); left: calc(298px + (100% - 298px) * 50 / 60); }
+.capall span { position: absolute; top: -26px; left: 0; transform: translateX(-50%); font: 600 13px "Coinop Mono"; color: var(--red); white-space: nowrap; letter-spacing: 1px; }
+.ct { font: 600 16px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.ct b { color: var(--soft); font-weight: 600; }
+.row { display: grid; grid-template-columns: 280px 1fr; align-items: center; gap: 18px; margin-top: 18px; }
+.cab { display: flex; align-items: center; gap: 12px; }
+.cab canvas { width: 52px; height: 52px; flex: none; }
+.cn { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.cs { font: 500 14px "Coinop Mono"; color: var(--text3); margin-top: 3px; }
+.track { position: relative; height: 40px; background: var(--track); border-radius: 6px; }
+.bar { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: linear-gradient(90deg, var(--amberDeep), var(--amber)); box-shadow: 0 0 14px rgba(255,181,71,.25); }
+.bar.dim { background: linear-gradient(90deg, #6e5228, #a8823f); box-shadow: none; }
+.val { position: absolute; top: 50%; transform: translateY(-50%); font: 600 19px "Coinop Mono"; color: var(--text); white-space: nowrap; padding-left: 12px; }
+.cap { position: absolute; top: -10px; bottom: -10px; width: 0; border-left: 2px dashed var(--red); }
+.capl { position: absolute; top: -34px; transform: translateX(-50%); font: 600 13px "Coinop Mono"; color: var(--red); white-space: nowrap; letter-spacing: 1px; }
+.axis { display: grid; grid-template-columns: 280px 1fr; gap: 18px; margin-top: 10px; }
+.ticks { position: relative; height: 16px; font: 500 13px "Coinop Mono"; color: var(--text3); }
+.ticks span { position: absolute; transform: translateX(-50%); }
+.ticks span:first-child { transform: none; }
+.side { width: 430px; display: flex; flex-direction: column; gap: 18px; }
+.stat { padding: 20px 24px; flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.sn { font: 600 40px "Coinop Mono"; color: var(--amber); line-height: 1; }
+.sn small { font-size: 22px; color: var(--soft); }
+.st { font-size: 19px; color: var(--soft); margin-top: 10px; line-height: 1.38; }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 40px; display: flex; justify-content: space-between; font: 500 16px "Coinop Mono"; color: var(--text3); }
+.foot b { color: var(--soft); font-weight: 600; }
+</style>
+<script src="../reel/data.js"></script>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+document.documentElement.lang = lang;
+const T = (en, zh) => (lang === "zh" ? zh : en);
+const D = window.REEL_DATA;
+// docs/CABINETS.md §4
+const CABS = [
+  { key: "bitRain", name: T("BIT RAIN", "比特雨"), cells: 519, gates: "449 NAND + 70 LATCH", tick: 1262891, perGate: "~2,430", chunk: 38014328 },
+  { key: "carry", name: "CARRY", cells: 277, gates: "250 NAND + 27 LATCH", tick: 687337, perGate: "2,481", chunk: 20728013 },
+];
+const TICK_MAX = 1.5e6, CHUNK_MAX = 60e6, CAP = 50e6;
+const pct = (v, max) => (100 * v / max).toFixed(3) + "%";
+const M = (v) => (v / 1e6).toFixed(2) + "M";
+const K = (v) => Math.round(v / 1e3) + "k";
+const label = (c, i, perGate) => `<div class="cab"><canvas id="s${i}" width="80" height="80"></canvas><div><div class="cn">${c.name}</div><div class="cs">${c.cells} ${T("cells", "个单元")}</div>${perGate ? `<div class="cs" style="color:var(--amber)">${c.perGate} ${T("gas per gate", "gas / 门")}</div>` : ""}</div></div>`;
+const tickRows = CABS.map((c, i) => `<div class="row">${label(c, i, true)}<div class="track"><div class="bar${i ? " dim" : ""}" style="width:${pct(c.tick, TICK_MAX)}"></div><div class="val" style="left:${pct(c.tick, TICK_MAX)}">${c.tick >= 1e6 ? (c.tick / 1e6).toFixed(2) + "M" : K(c.tick)}</div></div></div>`).join("");
+const chunkRows = CABS.map((c, i) => `<div class="row">${label(c, i + 2, false)}<div class="track"><div class="bar${i ? " dim" : ""}" style="width:${pct(c.chunk, CHUNK_MAX)}"></div><div class="val" style="left:${pct(c.chunk, CHUNK_MAX)}">${(c.chunk / 1e6).toFixed(1)}M</div></div></div>`).join("");
+const axis = (vals, max, fmt) => `<div class="axis"><span></span><div class="ticks">${vals.map((v) => `<span style="left:${pct(v, max)}">${fmt(v)}</span>`).join("")}</div></div>`;
+document.body.innerHTML = `<div class="card">
+<div class="top"><span class="logo">COIN-OP</span><span class="tag">${T("BUILDER NOTES · TAPEOUT ON X LAYER", "建设者笔记 · X LAYER 上的 TAPEOUT")}</span></div>
+<div class="kick">${T("MEASURED ON TWO TAPED-OUT CABINETS", "在两台已流片的街机上实测")}</div>
+<h1>${T("Every gate costs about <em>2,400 gas</em>, every tick.", "每个门、每个 tick，约 <em>2,400 gas</em>。")}</h1>
+<div class="grid">
+  <div class="box chart">
+    <div>
+      <div class="ct">${T("GAS PER <b>step()</b> TICK · AVG OF 1,084 STEPS", "每次 <b>step()</b> 的 GAS · 1,084 步平均")}</div>
+      ${tickRows}
+      ${axis([0, 0.5e6, 1e6, 1.5e6], TICK_MAX, (v) => (v ? (v / 1e6) + "M" : "0"))}
+    </div>
+    <div>
+      <div class="ct" style="margin-bottom:30px">${T("GAS FOR ONE 30-TICK RE-CHECK CHUNK", "一次 30 TICK 复核分段的 GAS")}</div>
+      <div class="plot">${chunkRows}<div class="capall"><span>${T("50M eth_call CAP", "50M eth_call 上限")}</span></div></div>
+      ${axis([0, 20e6, 40e6, 60e6], CHUNK_MAX, (v) => (v ? (v / 1e6) + "M" : "0"))}
+    </div>
+  </div>
+  <div class="side">
+    <div class="box stat"><div class="sn">39 <small>/</small> 72</div><div class="st">${T("ticks fit in one 50M-gas eth_call", "一次 50M gas 的 eth_call 能跑的 tick 数")}<div style="font:500 15px 'Coinop Mono';color:var(--text3);margin-top:6px;letter-spacing:1px">${T("BIT RAIN / CARRY", "比特雨 / CARRY")}</div></div></div>
+    <div class="box stat"><div class="sn">~342M</div><div class="st">${T("gas for a full 270-tick BIT RAIN round, more than one 210M block. So we verify in chunks.", "跑完一整局 270 tick 比特雨所需 gas，超过一个 210M 区块，所以分段复核。")}</div></div>
+    <div class="box stat"><div class="sn">1–4%</div><div class="st">${T("how low the <span style=\"font-family:'Coinop Mono'\">gates × 2,400</span> estimate runs", "<span style=\"font-family:'Coinop Mono'\">门数 × 2,400</span> 估算偏低的幅度")}</div></div>
+  </div>
+</div>
+<div class="foot"><span>${T("Source", "来源")}: <b>github.com/Manuel-dev01/coin-op</b> · docs/CABINETS.md §4 · ${T("X Layer fork, block 76,738,090", "X Layer 分叉，区块 76,738,090")}</span><span>@coinop_tape</span></div>
+</div>`;
+function screen(cv, cab, i, color) {
+  const g = cv.getContext("2d"), s = cv.width, pad = s * 0.08, cell = (s - 2 * pad) / 8, dot = cell * 0.78;
+  g.fillStyle = "#070605"; g.beginPath(); g.roundRect(0, 0, s, s, s * 0.12); g.fill();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) { const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) { const on = ((v >> k) & 1) ^ 1;
+      g.shadowBlur = on ? dot * 0.5 : 0; g.shadowColor = color; g.fillStyle = on ? color : "#1c1812";
+      g.beginPath(); g.roundRect(pad + k * cell + (cell - dot) / 2, pad + r * cell + (cell - dot) / 2, dot, dot, dot * 0.16); g.fill(); } }
+}
+for (const [id, k] of [["s0", "bitRain"], ["s1", "carry"], ["s2", "bitRain"], ["s3", "carry"]])
+  screen(document.getElementById(id), D[k], 30, k === "bitRain" ? "#ffb547" : "#d9a85a");
+</script>
+</body>
+</html>

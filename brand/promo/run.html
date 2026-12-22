@@ -1,0 +1,106 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>COIN-OP run file anatomy</title>
+<!-- "A whole round in 805 bytes" card (1600x900, ?lang=en|zh). `node render.mjs run <lang>`.
+     RUN is the exact file stored on TapeRelay via Spool: `npx tsx scripts/archive-run.ts put --cab bit-rain --seed 441
+     --test-bot --dry-run` in web/ prints it; its sha256 is e13649f9…31cbd3. It is a TEST-BOT run (deterministic bot,
+     not a player), and the card says so. Field meanings: web/scripts/archive-run.ts, web/src/engine/claim.ts (buildRun),
+     TournamentHub commitmentOf = keccak256(abi.encode(inputsPacked, checkpoints)). -->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+:root { --bg:#100e0b; --ink2:#1a1712; --ink3:#0c0b09; --line:#2e2921; --text:#f3ecdf; --text2:#a89f8f; --text3:#938a7a; --soft:#cfc6b6; --amber:#ffb547; --amberDeep:#b97a1c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; }
+.card { width: 1600px; height: 900px; position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 30% 60%, rgba(255,181,71,.10), transparent 55%), var(--bg);
+  font-family: "Coinop Sans", "Microsoft YaHei", sans-serif; padding: 60px 80px; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px); }
+.top { display: flex; justify-content: space-between; align-items: baseline; }
+.logo { font-family: "Coinop Pixel"; color: var(--amber); font-size: 30px; text-shadow: 0 0 12px rgba(255,181,71,.6); }
+.tag { font: 600 17px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.kick { margin-top: 30px; font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 3px; }
+h1 { margin: 10px 0 0; font-size: 58px; font-weight: 600; line-height: 1.08; letter-spacing: -.5px; }
+h1 em { font-style: normal; color: var(--amber); text-shadow: 0 0 18px rgba(255,181,71,.35); }
+.grid { display: flex; gap: 28px; margin-top: 38px; height: 540px; }
+.code { width: 760px; flex: none; background: var(--ink3); border: 1.5px solid var(--line); border-radius: 18px; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; border-bottom: 1.5px solid var(--line); background: var(--ink2); font: 600 15px "Coinop Mono"; color: var(--text3); letter-spacing: 1px; }
+.bar b { color: var(--amber); font-weight: 600; }
+.test { font: 600 13px "Coinop Mono"; color: #100e0b; background: var(--amber); padding: 4px 10px; border-radius: 6px; letter-spacing: 1px; }
+pre { margin: 0; padding: 16px 22px; font: 500 17.5px/1.5 "Coinop Mono"; color: var(--soft); white-space: pre; flex: 1; }
+.k { color: var(--text3); }
+.s { color: var(--soft); }
+.n { color: var(--amber); }
+.h { color: #e0b46a; }
+.p { color: #5d5548; }
+.m { display: inline-block; width: 26px; height: 26px; border-radius: 50%; background: var(--amber); color: #100e0b; font: 600 15px/26px "Coinop Mono"; text-align: center; margin-left: 10px; vertical-align: 1px; }
+.notes { flex: 1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.note { display: grid; grid-template-columns: 38px 1fr; gap: 14px; align-items: start; background: var(--ink2); border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 18px; flex: 1; }
+.note .m { margin: 2px 0 0; width: 32px; height: 32px; font-size: 17px; line-height: 32px; }
+.nt { font-size: 21px; font-weight: 600; line-height: 1.2; }
+.nd { font-size: 17px; color: var(--soft); margin-top: 4px; line-height: 1.4; }
+.nd code { font: 500 15px "Coinop Mono"; color: var(--amber); }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 40px; display: flex; justify-content: space-between; font: 500 16px "Coinop Mono"; color: var(--text3); }
+.foot b { color: var(--soft); font-weight: 600; }
+</style>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+document.documentElement.lang = lang;
+const T = (en, zh) => (lang === "zh" ? zh : en);
+// The stored file, byte for byte (805 bytes, sha256 e13649f9455a350dbc140b76f4379bb36393296005eadef287afccecf731cbd3).
+const RUN = {"kind":"coin-op.run","v":1,"source":"test-bot","chainId":196,"cabinet":"bit-rain","processor":"0xf51fb89babe6280b6a6Dc698e38B34909076DC2E","circuitId":"4","netlistKeccak":"0x0144f2c080b8df67c48e35f51780375294b415cacbc5bb93172a0c25b8b3de0c","maxTicks":270,"seed":441,"nTicks":119,"score":1,"inputsPacked":"0x210112110111022011102210221222002222121012100020202120121212121222100012111011001200201111212002121222012222102212212101","checkpoints":["0xacae6ceb8f5e96093f97c0ade793656e4bf2bc89587cbd11204a57e0d5519e99","0xecf2ead596ba7654c510362280df68da08ac47f5c3b71c80c35b0179e6d7442b","0x81a1ac73d8dc0e612f8cc84c08583f98d18dbad6e3894aa3545edafedec1de71","0xda611179f07f193e08d2372f3a86615696d79112a9a49a7ff15fdcdbcd29f8a1"],"commitment":"0xf3ebc1f1e84bed882bb5b6f6c70a1cb2fee88d57c364a649f83269bcaf6f2ce6"};
+const SHA = "e13649f9455a350dbc140b76f4379bb36393296005eadef287afccecf731cbd3";
+const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const cut = (h, a = 10, b = 6) => h.length > a + b + 1 ? `${h.slice(0, a)}<span class="p">…</span>${h.slice(-b)}` : h;
+const k = (name) => `<span class="k">"${name}"</span><span class="p">:</span> `;
+const str = (v) => `<span class="s">"${esc(v)}"</span>`;
+const num = (v) => `<span class="n">${v}</span>`;
+const hex = (v, a, b) => `<span class="h">"${cut(v, a, b)}"</span>`;
+const mark = (i) => `<span class="m">${i}</span>`;
+const L = [
+  `<span class="p">{</span>`,
+  `  ${k("kind")}${str(RUN.kind)}<span class="p">,</span> ${k("v")}${num(RUN.v)}<span class="p">,</span> ${k("source")}${str(RUN.source)}<span class="p">,</span>`,
+  `  ${k("chainId")}${num(RUN.chainId)}<span class="p">,</span> ${k("cabinet")}${str(RUN.cabinet)}<span class="p">,</span>`,
+  `  ${k("processor")}${hex(RUN.processor, 10, 6)}<span class="p">,</span>${mark(1)}`,
+  `  ${k("circuitId")}${str(RUN.circuitId)}<span class="p">,</span> ${k("netlistKeccak")}${hex(RUN.netlistKeccak, 10, 6)}<span class="p">,</span>`,
+  `  ${k("maxTicks")}${num(RUN.maxTicks)}<span class="p">,</span> ${k("seed")}${num(RUN.seed)}<span class="p">,</span>${mark(2)}`,
+  `  ${k("nTicks")}${num(RUN.nTicks)}<span class="p">,</span> ${k("score")}${num(RUN.score)}<span class="p">,</span>`,
+  `  ${k("inputsPacked")}${hex(RUN.inputsPacked, 14, 6)}<span class="p">,</span>${mark(3)}`,
+  `  ${k("checkpoints")}<span class="p">[</span>${mark(4)}`,
+  ...RUN.checkpoints.map((c, i) => `    ${hex(c, 12, 6)}${i < RUN.checkpoints.length - 1 ? '<span class="p">,</span>' : ""}`),
+  `  <span class="p">],</span>`,
+  `  ${k("commitment")}${hex(RUN.commitment, 12, 6)}${mark(5)}`,
+  `<span class="p">}</span>`,
+];
+const inBytes = (RUN.inputsPacked.length - 2) / 2;
+const note = (i, t, d) => `<div class="note"><span class="m">${i}</span><div><div class="nt">${t}</div><div class="nd">${d}</div></div></div>`;
+document.body.innerHTML = `<div class="card">
+<div class="top"><span class="logo">COIN-OP</span><span class="tag">${T("INSIDE A RUN FILE · STORED ON TAPERELAY", "对局文件拆解 · 存在 TAPERELAY 上")}</span></div>
+<div class="kick">${T("WHAT WE ARCHIVE FOR EVERY ROUND", "每一局我们存档的内容")}</div>
+<h1>${T("A whole round of BIT RAIN in <em>805 bytes.</em>", "一整局比特雨，只要 <em>805 字节。</em>")}</h1>
+<div class="grid">
+  <div class="code">
+    <div class="bar"><span>sha256 <b>${SHA.slice(0, 8)}…${SHA.slice(-6)}</b> · 805 B</span><span class="test">${T("TEST-BOT RUN", "测试机器人对局")}</span></div>
+    <pre>${L.join("\n")}</pre>
+  </div>
+  <div class="notes">
+    ${note(1, T("Which chip", "哪块芯片"), T("COIN-OP processor on X Layer, circuit #4, plus the netlist's hash", "X Layer 上的 COIN-OP 处理器、4 号电路，以及网表哈希"))}
+    ${note(2, T("Which round", "哪一局"), T(`Seed ${RUN.seed}: ${RUN.nTicks} ticks, final score ${RUN.score}`, `种子 ${RUN.seed}：${RUN.nTicks} 个 tick，最终得分 ${RUN.score}`))}
+    ${note(3, T("Every key press", "每一次按键"), T(`One 4-bit button nibble per tick, two per byte: ${inBytes} bytes`, `每个 tick 一个 4 位按键码，两个一字节：共 ${inBytes} 字节`))}
+    ${note(4, T("Checkpoints", "检查点"), T("Hash of the chip's latch state every 30 ticks, plus one at the end", "每 30 个 tick 记录一次芯片锁存器状态的哈希，结尾再记一次"))}
+    ${note(5, T("Commitment", "承诺哈希"), T("<code>keccak256(inputs, checkpoints)</code>: what a player commits on chain", "<code>keccak256(按键, 检查点)</code>：玩家在链上提交的承诺"))}
+  </div>
+</div>
+<div class="foot"><span>${T("Named by its sha256 · stored via Spool on TapeRelay, 3/3 servers · replays to the same score and commitment", "以 sha256 命名 · 通过 Spool 存在 TapeRelay（3/3 服务器）· 重放得到相同分数和承诺")}</span><span>@coinop_tape</span></div>
+</div>`;
+</script>
+</body>
+</html>

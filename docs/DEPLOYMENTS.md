@@ -56,6 +56,9 @@ chain after publishing.
 | Tournament #3: finalize by the watchtower. No entries, so the whole pool (49.322578 USDT0) went back to the sponsor in the same tx | `0xfb97b2b6c7fa4aceaded2e418187ce7e39b57f24e084b972393ac65a85cc266e` (block 77,906,370) |
 | Tournament #4, BIT RAIN (cabinet 1): USDT0 approve (the T3 refund, recycled) | `0x9fb0d3e076074e45a67c53d519924ddda6090e7bb91e0eecffc54b89052ae636` (block 77,910,675) |
 | Tournament #4: createTournament (49.322578 USDT0 into the coin box; 7 days, entries close 2026-12-14 22:00 UTC) | `0xd9697668a5716bd5467649e92779401c210ba4e22bf8c7065fdc87503b44d6fe` (block 77,910,849) |
+| Tournament #4: finalize by the watchtower. No entries, so the whole pool (49.322578 USDT0) went back to the sponsor in the same tx | `0xb522b97d4d052a764a2e6183ac0d5822464e53350eb2dd569147ae35982851c9` (block 78,539,975) |
+| Season 0 wound down (user decision 2026-12-18): deployer sent the recycled 49.322578 USDT0 to the user's wallet `0x1c30…Af13` | `0xc61c4291489cc581e7e109fb091b84fa8a193b141eb7f771f303f45ce2925dd5` (block 78,793,476) |
+| Deployer OKB swept to the user's wallet (0.104856 OKB). A first attempt with a 21,000 gas limit reverted (the wallet is an EIP-7702 account and needs ~21,220) | failed `0x0bbaa5528bc5477f053faf7729ba8b632cd775b7793791842841e24c77ee2a39`; sent `0x8f175e586e64b3e19bbe3bd39060c728a8775cc6bda50b9f18af2e90fff590f9` (block 78,793,585) |
 
 ## Hosted services
 The [watchtower](WATCHTOWER.md#hosting) and the TapeSend relay have their own hot wallets:

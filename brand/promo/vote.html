@@ -1,0 +1,77 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>COIN-OP vote card</title>
+<!-- Vote card for the X Layer TapeOut community vote (1600x900, ?lang=en|zh). `node render.mjs vote <lang>`.
+     Dates from @XLayerOfficial (vote by Dec 21, results Dec 23). Gate counts: docs/CABINETS.md. Screen: real BIT RAIN frame. -->
+<style>
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-400.woff2"); font-weight: 400; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Sans"; src: url("../../web/src/ui/fonts/sans-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-500.woff2"); font-weight: 500; }
+@font-face { font-family: "Coinop Mono"; src: url("../../web/src/ui/fonts/mono-600.woff2"); font-weight: 600; }
+@font-face { font-family: "Coinop Pixel"; src: url("../../web/src/ui/fonts/pixel-400.woff2"); font-weight: 400; }
+:root { --bg:#100e0b; --ink2:#1a1712; --line:#2e2921; --text:#f3ecdf; --text2:#a89f8f; --text3:#938a7a; --soft:#cfc6b6; --amber:#ffb547; --amberDeep:#b97a1c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #000; }
+.card { width: 1600px; height: 900px; position: relative; overflow: hidden; color: var(--text);
+  background: radial-gradient(ellipse at 25% 55%, rgba(255,181,71,.12), transparent 55%), var(--bg);
+  font-family: "Coinop Sans", "Microsoft YaHei", sans-serif; padding: 64px 80px; }
+.card::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 4px); }
+.top { display: flex; justify-content: space-between; align-items: baseline; }
+.logo { font-family: "Coinop Pixel"; color: var(--amber); font-size: 30px; text-shadow: 0 0 12px rgba(255,181,71,.6); }
+.tag { font: 600 17px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.kick { margin-top: 34px; font: 600 18px "Coinop Mono"; color: var(--amber); letter-spacing: 3px; }
+h1 { margin: 10px 0 0; font-size: 60px; font-weight: 600; line-height: 1.08; letter-spacing: -.5px; }
+h1 em { font-style: normal; color: var(--amber); text-shadow: 0 0 18px rgba(255,181,71,.35); }
+.box { background: var(--ink2); border: 1.5px solid var(--line); border-radius: 18px; }
+.k { font: 600 15px "Coinop Mono"; color: var(--text3); letter-spacing: 2px; }
+.n { font: 600 34px "Coinop Mono"; color: var(--amber); }
+.t { font-size: 26px; font-weight: 600; margin-top: 6px; }
+.d { font: 500 17px "Coinop Mono"; color: var(--soft); margin-top: 8px; line-height: 1.45; }
+.foot { position: absolute; left: 80px; right: 80px; bottom: 44px; display: flex; justify-content: space-between; font: 500 17px "Coinop Mono"; color: var(--text3); }
+.foot b { color: var(--amber); font-weight: 600; }
+</style>
+<script src="../reel/data.js"></script>
+</head>
+<body>
+<script>
+const lang = new URLSearchParams(location.search).get("lang") === "zh" ? "zh" : "en";
+document.documentElement.lang = lang;
+const T = (en, zh) => (lang === "zh" ? zh : en);
+const BR = window.REEL_DATA.bitRain;
+const step = (n, t, d) => `<div class="box" style="flex:1;padding:20px 22px"><div class="n">${n}</div><div class="t">${t}</div><div class="d">${d}</div></div>`;
+document.body.innerHTML = `<div class="card">
+<div class="top"><span class="logo">COIN-OP</span><span class="tag">X LAYER · TAPEOUT ACCELERATE</span></div>
+<div class="kick">${T("COMMUNITY VOTE · OPEN UNTIL DEC 21", "社区投票 · 12 月 21 日截止")}</div>
+<h1>${T("Vote for the arcade where <em>every game is a chip.</em>", "为 COIN-OP 投票：<em>每个游戏都是一块芯片。</em>")}</h1>
+<div style="display:flex;gap:34px;margin-top:40px;align-items:stretch">
+  <div class="box" style="padding:22px;display:flex;flex-direction:column;align-items:center;gap:14px">
+    <canvas id="scr" width="270" height="270"></canvas>
+    <div class="k">BIT RAIN · 449 NAND + 70 LATCH</div>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;gap:16px">
+      ${step("1", T("Open the vote page", "打开投票页"), "web3.okx.com/xlayer/<br>hackathon-voting")}
+      ${step("2", T("Find COIN-OP", "找到 COIN-OP"), T("on the project list", "在项目列表中"))}
+      ${step("3", T("Connect and vote", "连接钱包投票"), T("from your wallet", "用你的钱包"))}
+    </div>
+    <div class="box" style="padding:20px 24px;font-size:21px;color:var(--soft);line-height:1.5">${T("Game logic as TapeOut circuits. Wins re-checked by the chip with step(). Prizes paid from on-chain coin boxes. The whole site hosted on DeWEB.", "游戏逻辑是 TapeOut 电路。获胜成绩由芯片 step() 复核。奖金从链上投币箱发放。整个网站托管在 DeWEB。")}</div>
+  </div>
+</div>
+<div class="foot"><span>${T("Play", "游玩")}: <b>1-2-441.tapekit.org</b> · ${T("results Dec 23", "12 月 23 日公布结果")}</span><span>@coinop_tape</span></div>
+</div>`;
+function screen(cv, cab, i, color) {
+  const g = cv.getContext("2d"), s = cv.width, pad = s * 0.06, cell = (s - 2 * pad) / 8, dot = cell * 0.78;
+  g.fillStyle = "#070605"; g.beginPath(); g.roundRect(0, 0, s, s, s * 0.08); g.fill();
+  const hex = cab.frames[i];
+  for (let r = 0; r < 8; r++) { const v = parseInt(hex.slice(r * 2, r * 2 + 2), 16);
+    for (let k = 0; k < 8; k++) { const on = ((v >> k) & 1) ^ 1;
+      g.shadowBlur = on ? dot * 0.6 : 0; g.shadowColor = color; g.fillStyle = on ? color : "#1c1812";
+      g.beginPath(); g.roundRect(pad + k * cell + (cell - dot) / 2, pad + r * cell + (cell - dot) / 2, dot, dot, dot * 0.16); g.fill(); } }
+}
+screen(document.getElementById("scr"), BR, 30, "#ffb547");
+</script>
+</body>
+</html>
